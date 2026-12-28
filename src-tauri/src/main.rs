@@ -51,6 +51,7 @@ async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u
         if seen { b = b.position(r.x, r.y); }
     }
     let w = b.build().map_err(|e| e.to_string())?;
+    platform::smooth(&w);
     let a = app.clone();
     w.clone().on_window_event(move |e| match e {
         WindowEvent::CloseRequested { .. } => {
@@ -126,6 +127,7 @@ fn main() {
                 .decorations(false).transparent(true).shadow(false).resizable(false).maximizable(false).minimizable(false).skip_taskbar(true).always_on_top(true)
                 .focused(false).focusable(cfg!(target_os = "linux")).accept_first_mouse(true).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).build()?;
             platform::setup_bar(&b);
+            platform::smooth(&b);
             tray(h)?;
             bar::watch(h.clone());
             Ok(())

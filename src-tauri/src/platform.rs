@@ -51,6 +51,27 @@ mod imp {
             let _: *mut AnyObject = msg_send![t, retain];
         }
     }
+    // 网页内核默认把动画压在 60 帧左右，低电量模式再减半成 30 帧。关掉这个限制，跟着屏幕刷新率走。
+    // 这不是公开接口，所以每一步都先确认存在；找不到就保持默认。
+    pub fn smooth(win: &WebviewWindow) {
+        let _ = win.with_webview(|v| unsafe {
+            let Some(cls) = AnyClass::get(c"WKPreferences") else { return };
+            let conf: *mut AnyObject = msg_send![v.inner() as *mut AnyObject, configuration];
+            let prefs: *mut AnyObject = msg_send![conf, preferences];
+            let known: bool = msg_send![cls, respondsToSelector: sel!(_features)];
+            let can: bool = msg_send![prefs, respondsToSelector: sel!(_setEnabled:forFeature:)];
+            if !known || !can { return }
+            let name = NSString::from_str("PreferPageRenderingUpdatesNear60FPSEnabled");
+            let list: *mut AnyObject = msg_send![cls, _features];
+            let n: usize = msg_send![list, count];
+            for i in 0..n {
+                let f: *mut AnyObject = msg_send![list, objectAtIndex: i];
+                let key: *mut AnyObject = msg_send![f, key];
+                let hit: bool = msg_send![&*name, isEqual: key];
+                if hit { let _: () = msg_send![prefs, _setEnabled: false, forFeature: f]; return }
+            }
+        });
+    }
     pub fn show_bar(win: &WebviewWindow) { ns(win).orderFrontRegardless() }
     pub fn ignore(win: &WebviewWindow, on: bool) { let _ = win.set_ignore_cursor_events(on); }
     pub fn typing(win: &WebviewWindow, on: bool) {
@@ -99,6 +120,7 @@ mod imp {
     fn style(win: &WebviewWindow, add: WINDOW_EX_STYLE, del: WINDOW_EX_STYLE) { unsafe { let e = GetWindowLongPtrW(h(win), GWL_EXSTYLE); SetWindowLongPtrW(h(win), GWL_EXSTYLE, (e & !(del.0 as isize)) | add.0 as isize); } }
     const NONE: WINDOW_EX_STYLE = WINDOW_EX_STYLE(0);
     pub fn setup_bar(_: &WebviewWindow) {}
+    pub fn smooth(_: &WebviewWindow) {}
     pub fn ignore(win: &WebviewWindow, on: bool) { let f = WS_EX_TRANSPARENT | WS_EX_LAYERED; if on { style(win, f, NONE) } else { style(win, NONE, f) } }
     pub fn keep_awake() {}
     pub fn show_bar(win: &WebviewWindow) { let _ = win.show(); style(win, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, NONE); unsafe { let _ = SetWindowPos(h(win), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } }
@@ -135,6 +157,7 @@ mod imp { // 只用来在开发机上跑
     use super::*;
     use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
     pub fn setup_bar(_: &WebviewWindow) {}
+    pub fn smooth(_: &WebviewWindow) {}
     pub fn keep_awake() {}
     pub fn show_bar(win: &WebviewWindow) { let _ = win.show(); }
     pub fn ignore(win: &WebviewWindow, on: bool) { let _ = win.set_ignore_cursor_events(on); }
