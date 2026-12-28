@@ -82,7 +82,7 @@ let shownId = null;
 function render() {
   if (!st || !g) return;
   if (st.theme !== theme) applyTheme(st.theme);
-  const now = Date.now(), d0 = Store.dayStart(now), sum = Store.totals(st, d0, Store.addDays(d0, 1), now), cur = st.live[0], many = st.live.length > 1, on = new Set(st.live.map((v) => v.id)), rest = on.has(Store.IDLE);
+  const now = Date.now(), d0 = Store.dayStart(now), sum = Store.totals(st, d0, Store.addDays(d0, 1), now), cur = { id: st.live[0].id, s: Store.since(st, st.live[0]) }, many = st.live.length > 1, on = new Set(st.live.map((v) => v.id)), rest = on.has(Store.IDLE);
   rows = st.activities.filter((a) => !a.archived);
   if (theme === 'pixel') rows = [...rows.filter((a) => a.id === Store.IDLE), ...rows.filter((a) => a.id !== Store.IDLE)]; // 空闲是天台，在最上面
   const nw = rowsEl.querySelector('.new'); let els = [...rowsEl.querySelectorAll('.row:not(.new)')];
@@ -124,12 +124,13 @@ function render() {
   if (T.big === 'dots' && (open || P.v > 0)) dots(big, ct, T.w - 36);
 
   if (open || P.v > 0) {
-    const l = Store.lanes(list.filter((v) => v.id !== Store.IDLE)), a0 = l.length ? l[0].s : now, z = Math.max(1, now - a0);
+    const l = Store.lanes(Store.runs(list.filter((v) => v.id !== Store.IDLE))), a0 = l.length ? l[0].s : now, z = Math.max(1, now - a0);
     while (band.children.length > l.length) band.lastChild.remove();
     while (band.children.length < l.length) band.append(document.createElement('i'));
     const pick = typeof over === 'number' && rows[over] ? rows[over].id : null;
     band.classList.toggle('pick', !!pick && l.some((v) => v.id === pick));
-    l.forEach((v, i) => { const e = band.children[i]; e.className = kind(v.id) + (v.id === pick ? ' hit' : ''); e.style.left = ((v.s - a0) / z) * 100 + '%'; e.style.width = `max(1px, calc(${((v.e - v.s) / z) * 100}% - 1px))`; e.style.top = (v.at / v.of) * 100 + '%'; e.style.height = 100 / v.of + '%'; });
+    l.sort((p, q) => p.at - q.at); // 跟日历一样：每段画满，同时做的叠在下半边
+    l.forEach((v, i) => { const e = band.children[i]; e.className = kind(v.id) + (v.id === pick ? ' hit' : ''); e.style.left = ((v.s - a0) / z) * 100 + '%'; e.style.width = `max(1px, calc(${((v.e - v.s) / z) * 100}% - 1px))`; e.style.top = (v.at / v.of) * 100 + '%'; e.style.height = (1 - v.at / v.of) * 100 + '%'; });
   }
   const q = $('measure'), wOf = (el, t) => { const s = getComputedStyle(el); for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontVariantNumeric']) q.style[k] = s[k]; q.textContent = t; return q.getBoundingClientRect().width; };
   clockW = wOf(clockEl, ct.replace(/\d/g, '0'));
@@ -252,5 +253,5 @@ api.on('state', (v) => {
   if (n !== rows.length) { size(); report(); }
   go();
 });
-(function beat() { setTimeout(() => { render(); beat(); }, 1000 - ((Date.now() - (st ? st.live[0].s : 0)) % 1000) + 4); })(); // 对准整秒跳动
+(function beat() { setTimeout(() => { render(); beat(); }, 1000 - ((Date.now() - (st ? Store.since(st, st.live[0]) : 0)) % 1000) + 4); })(); // 对准整秒跳动
 Promise.all(['14px Mono', '700 14px Mono', '24px Pixel', '20px Kai'].map((f) => document.fonts.load(f, '在0'))).then(() => render());

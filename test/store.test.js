@@ -123,6 +123,19 @@ test('并排画的列', () => {
   const l = Store.lanes([{ id: 'a', s: 0, e: 60 * M }, { id: 'b', s: 10 * M, e: 30 * M }, { id: 'c', s: 30 * M, e: 50 * M }, { id: 'd', s: 60 * M, e: 90 * M }]);
   eq(l.map((v) => [v.id, v.at, v.of]), [['a', 0, 2], ['b', 1, 2], ['c', 1, 2], ['d', 0, 1]]);
 });
+test('误点几秒又点回来：日历上还是一块，改的时候也当一块，记录不丢', () => {
+  const s = fresh(), t = (m, x) => at(m) + x * 1000; s.switchTo('a1', at(10)); s.switchTo('a2', at(40)); s.switchTo('a1', t(40, 7)); s.switchTo('a3', at(60));
+  eq(s.d.sessions.filter((v) => v.id !== 'idle').length, 3); const r = Store.runs(s.d.sessions).filter((v) => v.id === 'a1'); eq(r.map((v) => [v.s, v.e]), [[at(10), at(60)]]);
+  eq(s.retime('a1', at(10), at(5), at(60), at(90)), true); eq(line(s).filter((v) => v[0] === 'a1'), [['a1', 5, 60]]); eq(s.d.sessions.some((v) => v.id === 'a2'), true); s.undo();
+  s.reassign('a1', at(10), 'a3', at(90)); eq(s.d.sessions.some((v) => v.id === 'a1'), false); eq(cur(s), ['a3', 10]); s.undo();
+  s.erase('a1', at(10), at(90)); eq(s.d.sessions.some((v) => v.id === 'a1'), false); eq(s.d.sessions.some((v) => v.id === 'a2'), true); sane(s);
+});
+test('正在做的这件：误点几秒又回来，时间接着算；停过一分钟以上就重新算', () => {
+  const s = fresh(); s.switchTo('a1', at(10)); s.switchTo('a2', at(40)); s.switchTo('a1', at(40) + 7000); eq(Store.since(s.d, s.d.live[0]), at(10));
+  eq(Store.runs(Store.all(s.d, at(50))).filter((v) => v.id === 'a1').map((v) => [v.s, v.e, v.live]), [[at(10), at(50), true]]);
+  s.retime('a1', at(10), at(5), 0, at(50)); eq(cur(s), ['a1', 5]); s.undo();
+  s.switchTo('a2', at(60)); s.switchTo('a1', at(62)); eq(Store.since(s.d, s.d.live[0]), at(62)); sane(s);
+});
 test('跨零点按天拆分统计', () => {
   const s = fresh(); const d = Store.addDays(Store.dayStart(T), 1);
   s.switchTo('a1', d - 30 * M);

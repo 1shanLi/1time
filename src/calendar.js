@@ -40,7 +40,8 @@ const tipLine = (id, ms, name) => el('div', '', sw(id), el('span', '', name || n
 function drawGrid(src) {
   const data = src || st, now = Date.now(), a = from(), n = view === 'week' ? 7 : 1, z = addDays(a, n), today = dayStart(now);
   const days = [], cols = [];
-  const list = Store.all(data, now).filter((v) => v.e > a && v.s < z && v.id !== IDLE); // 空白就是空闲，不画
+  // 空白就是空闲，不画；眼下这个大小连一个像素都不到的也不画，放大就能看到
+  const list = Store.runs(Store.all(data, now).filter((v) => v.e > a - DAY && v.s < z && v.id !== IDLE)).filter((v) => v.e > a && (v.live || ((v.e - v.s) / 36e5) * HOUR >= 1));
   if (data.gap) list.push({ ask: true, s: data.gap.s, e: data.gap.e });
   const each = Array.from({ length: n }, (_, i) => cut(addDays(a, i), addDays(a, i + 1), now, data)), most = Math.max(1, ...each.map(Store.real));
   for (let i = 0; i < n; i++) {
@@ -48,7 +49,8 @@ function drawGrid(src) {
     const h = el('div', 'day' + (day === today ? ' is' : ''), el('b', '', `${WD[new Date(day).getDay()]} ${new Date(day).getDate()}`), el('span', 'num', sum ? brief(sum) : ''), mini(each[i], sum / most));
     h.dataset.day = day; days.push(h);
     const c = el('div', 'col' + (day === today && n > 1 ? ' is' : '')); c.dataset.day = day;
-    for (const v of Store.lanes(list.filter((x) => x.e > day && x.s < end))) c.append(block(v, day, end));
+    const row = Store.lanes(list.filter((x) => x.e > day && x.s < end)).sort((p, q) => p.at - q.at); // 靠右的叠在上面
+    for (const v of row) c.append(block(v, day, end, row));
     if (day === today) { const l = el('div'); l.id = 'nowline'; l.style.top = (minuteOf(now, day) / 60) * HOUR + 'px'; c.append(l); }
     cols.push(c);
   }
@@ -62,17 +64,25 @@ function mini(list, k) {
   const o = Store.bucket(Store.weigh(list), [0, 1e15])[0], b = el('div', 'mini', ...st.activities.filter((v) => o[v.id]).map((v) => { const i = el('i', K(v.id)); i.style.flex = o[v.id] / 1000; return i; }));
   b.style.width = k * 100 + '%'; return b;
 }
-function block(v, day, end) {
+// 起止和时长。跨零点的写明是前一天，时长只算当天，跟这一天的总数对得上
+const span2 = (s, e, live, day) => { const end = addDays(day, 1), out = s < day || e > end; return `${s < day ? '前一天 ' : ''}${hm(s)} – ${live ? '现在' : (e > end ? '第二天 ' : '') + hm(e)}　${out ? '当天 ' : ''}${long(Math.min(e, end) - Math.max(s, day))}`; };
+function block(v, day, end, row) {
   const y0 = (minuteOf(v.s, day) / 60) * HOUR, y1 = (minuteOf(v.e, day) / 60) * HOUR, h = Math.max(2, y1 - y0 - (v.live || y1 - y0 < 4 ? 0 : 1));
-  const b = el('div', `b ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${h < 8 ? ' tiny' : ''}${v.id && v.id === lit ? ' on' : ''}${only && v.id !== only && !v.ask ? ' dim' : ''}${v.of > 1 ? ' half' : ''}`);
-  // 右边留一条空，挨着已有的一段也能再拖出一段同时做的
-  b.style.left = `calc(2px + (100% - 13px) * ${v.at / v.of})`; b.style.width = `calc((100% - 13px) / ${v.of} - 1px)`;
+  const b = el('div', `b ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${h < 8 ? ' tiny' : ''}${v.id && v.id === lit ? ' on' : ''}${only && v.id !== only && !v.ask ? ' dim' : ''}${v.of > 1 && view === 'week' ? ' half' : ''}${v.at ? ' over' : ''}`);
+  // 每段都一直铺到右边，后来同时做的叠在它右半边上：只在真的重叠时才变窄。最右边留一条空，挨着已有的一段也能再拖出一段同时做的
+  b.style.left = `calc(2px + (100% - 13px) * ${v.at / v.of})`; b.style.width = `calc((100% - 13px) * ${1 - v.at / v.of} - 1px)`;
   b.style.top = y0 + 'px'; b.style.height = h + 'px';
   Object.assign(b.dataset, { s: v.s, e: v.e, id: v.id || '', ...(v.ask ? { ask: 1 } : {}), ...(v.live ? { live: 1 } : {}) });
+  // 名字只写在没被盖住的地方：周视图格子窄，上方有空位就横着写在上面；否则写在左边露出来的那一条里
+  const near = row.filter((w) => w.at > v.at && w.s < v.e && w.e > v.s), room = Math.min(h, ...near.map((w) => ((Math.max(w.s, day) - Math.max(v.s, day)) / 36e5) * HOUR)), up = view === 'week' && room >= 18;
+  const H = up ? room : h;
   if (h >= 18) {
-    if (h < 22) b.classList.add('low'); if (h > 120) b.classList.add('tall');
-    const nm = el('span', 'nm', v.ask ? '离开了，在做什么？' : nameOf(v.id)); nm.style.maxHeight = Math.max(1, Math.floor((h - 4) / 16)) * 16 + 'px';
-    b.append(el('div', 'x', nm, h >= 38 && (view === 'day' || (v.of === 1 && $('cols').clientWidth >= 7 * 84)) ? el('span', 'r num', view === 'day' ? `${hm(v.s)} – ${v.live ? '现在' : hm(v.e)}　${long(v.e - v.s)}` : brief(v.e - v.s)) : null));
+    if (H < 22) b.classList.add('low'); if (h > 120 && (!up || room === h)) b.classList.add('tall');
+    const nm = el('span', 'nm', v.ask ? '离开了，在做什么？' : nameOf(v.id)); nm.style.maxHeight = Math.max(1, Math.floor((H - 4) / 16)) * 16 + 'px';
+    const next = up || (h <= 120 && room >= 42) ? v.of : Math.min(v.of, ...near.map((w) => w.at));
+    const x = el('div', 'x', nm, H >= 38 && (view === 'day' || (v.of === 1 && $('cols').clientWidth >= 7 * 84)) ? el('span', 'r num', view === 'day' ? span2(v.s, v.e, v.live, day) : brief(v.e - v.s)) : null);
+    if (next < v.of) x.style.width = `${((next - v.at) / (v.of - v.at)) * 100}%`;
+    b.append(x);
   }
   if (h >= 14 && !v.ask) {
     if (v.s >= day) b.append(el('div', 'h top'));
@@ -100,7 +110,7 @@ function drawMonth() {
 
 // ———————————————— 左侧 ————————————————
 function drawNow() {
-  const now = Date.now(), c = st.live[0], n = st.live.length, d0 = dayStart(now), t = c.id === IDLE ? 0 : Store.totals(st, d0, addDays(d0, 1), now)[c.id] || 0;
+  const now = Date.now(), c = { id: st.live[0].id, s: Store.since(st, st.live[0]) }, n = st.live.length, d0 = dayStart(now), t = c.id === IDLE ? 0 : Store.totals(st, d0, addDays(d0, 1), now)[c.id] || 0;
   $('now').className = K(c.id);
   $('nname').textContent = Store.title(st);
   $('nsub').textContent = n > 1 ? `${hm(c.s)} 起，同时做 ${n} 件` : `${hm(c.s)} 开始${t - (now - Math.max(c.s, d0)) >= MIN ? `，今天共 ${long(t)}` : ''}`;
@@ -129,7 +139,7 @@ function drawList() {
   }
   for (const r of box.children) {
     const id = r.dataset.id, t = r.querySelector('.t'), did = id !== IDLE && w[id] >= 1000, s = did && view !== 'stat' ? long(w[id]) : '', j = r.querySelector('.j'), is = on(id);
-    r.classList.toggle('is', is); r.classList.toggle('none', !did && !is); // 统计页右边已经写了时间，左边不再写一遍 r.classList.toggle('on', id === lit); r.classList.toggle('only', id === only);
+    r.classList.toggle('is', is); r.classList.toggle('none', !did && !is); r.classList.toggle('on', id === lit); r.classList.toggle('only', id === only); // 统计页右边已经写了时间，左边不再写一遍
     if (j) { const x = is ? '停下' : '同时做'; if (j.textContent !== x) j.textContent = x; }
     if (t.textContent !== s) t.textContent = s;
   }
@@ -400,7 +410,7 @@ setInterval(() => {
   const now = Date.now(), day = dayStart(now), y = (minuteOf(now, day) / 60) * HOUR, l = $('nowline');
   if (!l || +l.parentNode.dataset.day !== day) return draw();
   l.style.top = y + 'px';
-  for (const b of l.parentNode.querySelectorAll('.b.live')) { const top = parseFloat(b.style.top); if (y - top >= 18 !== !!b.querySelector('.x')) return draw(); b.style.height = Math.max(2, y - top) + 'px'; const r = b.querySelector('.r'); if (r && view === 'week') r.textContent = brief(now - b.dataset.s); if (r && view === 'day') r.textContent = `${hm(+b.dataset.s)} – 现在　${long(now - b.dataset.s)}`; }
+  for (const b of l.parentNode.querySelectorAll('.b.live')) { const top = parseFloat(b.style.top); if (y - top >= 18 !== !!b.querySelector('.x')) return draw(); b.style.height = Math.max(2, y - top) + 'px'; const r = b.querySelector('.r'); if (r && view === 'week') r.textContent = brief(now - b.dataset.s); if (r && view === 'day') r.textContent = span2(+b.dataset.s, now, true, day); }
   const h = [...$('days').children].find((x) => +x.dataset.day === day); if (h) h.querySelector('.num').textContent = brief(Store.real(cut(day, addDays(day, 1), now)));
 }, 1000);
 

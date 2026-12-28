@@ -87,6 +87,7 @@ section { flex: 1; min-height: 0; display: flex; flex-direction: column; positio
 .b .x > * { width: 100%; }
 .b .nm { overflow: hidden; flex: none; font-weight: 500; }
 .b .r { font-size: var(--m); color: var(--mid); }
+.b.over { outline: 1px solid var(--paper); z-index: 3; } /* 叠在别的上面，留一圈缝分开 */
 .b.on { background: color-mix(in srgb, var(--c) var(--tint2), var(--paper)); }
 .b.tiny.on { background: var(--d); }
 .b.dim { opacity: .22; }

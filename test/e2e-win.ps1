@@ -12,7 +12,7 @@ function Shot($n) { $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-
 function MoveTo($x, $y) { [U]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
 function Clk { [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
 function Front { $s = New-Object Text.StringBuilder 200; [U]::GetWindowText([U]::GetForegroundWindow(), $s, 200) | Out-Null; $s.ToString() }
-function Go($t, $open) { Get-Process Zaizuo -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; node test/sample.js $D $t; if ($open) { $env:ZAIZUO_OPEN = '1' } else { Remove-Item Env:ZAIZUO_OPEN -ErrorAction SilentlyContinue }; Start-Process $Exe; Start-Sleep 7 }
+function Go($t, $open) { Get-Process Zaizuo -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; node test/sample.js $D $t; if ($open) { $env:ZAIZUO_OPEN = '1' } else { Remove-Item Env:ZAIZUO_OPEN -ErrorAction SilentlyContinue }; Start-Process $Exe; node test/ready.js $D | Out-Host; Start-Sleep 4 }
 function Row($k) { $B - 10 - 608 + 63 + 42 * ($k - 1) + 21 }
 $X = $R - 60; $Y = $B - 30
 Start-Process notepad; Start-Sleep 3; Go apple

@@ -155,16 +155,21 @@
       return true;
     }
 
+    // 找到从 s 开始的那一块。日历上中间只断了不到一分钟的画成一块（见 runs），改的时候也当成一块
     _find(id, s) {
-      const live = this.d.live.find((v) => v.id === id && v.s === s), x = live || this.d.sessions.find((v) => v.id === id && v.s === s);
-      return x ? { x, live: !!live } : null;
+      const d = this.d, mine = d.sessions.concat(d.live).filter((v) => v.id === id && v.s >= s).sort((a, b) => a.s - b.s);
+      if (!mine.length || mine[0].s !== s) return null;
+      let n = 1;
+      if (id !== IDLE) while (n < mine.length && mine[n - 1].e != null && mine[n].s - mine[n - 1].e < MIN) n++;
+      const part = mine.slice(0, n), x = part[n - 1];
+      return { x, live: d.live.includes(x), s, fuse: () => { if (n > 1) { d.sessions = d.sessions.filter((v) => v === x || !part.includes(v)); x.s = s; } } };
     }
 
     // 清除一段；正在做的那件从现在重新算起
     erase(id, s, now) {
       const f = this._find(id, s);
       if (!f) return false;
-      this.snap();
+      this.snap(); f.fuse();
       if (f.live) f.x.s = now; else this.d.sessions = this.d.sessions.filter((v) => v !== f.x);
       this._tidy(now);
       return true;
@@ -174,7 +179,7 @@
     reassign(id, s, to, now, keep) {
       const f = this._find(id, s), d = this.d;
       if (!f || !this.activity(to) || to === id) return false;
-      this.snap();
+      this.snap(); f.fuse();
       if (!keep) { if (f.live) d.live = d.live.filter((v) => v !== f.x); else d.sessions = d.sessions.filter((v) => v !== f.x); }
       if (f.live && to !== IDLE) {
         const c = d.live.find((v) => v.id === to);
@@ -188,10 +193,10 @@
     retime(id, s, ns, ne, now) {
       const f = this._find(id, s), d = this.d;
       if (!f) return false;
-      const x = f.x, S = x.s, E = f.live ? now : x.e;
+      const x = f.x, S = s, E = f.live ? now : x.e;
       ne = f.live ? now : Math.min(ne, now);
       if (!(ne - ns >= 1000) || (ns === S && ne === E)) return false;
-      this.snap();
+      this.snap(); f.fuse();
       const others = d.sessions.concat(d.live).filter((v) => v !== x), near = (p, q) => Math.abs(p - q) < TOUCH;
       // 这条边只属于这一件时，才带着邻居动
       const before = ns !== S && !others.some((v) => near(v.s, S)) ? others.filter((v) => near(v.e, S)) : [];
@@ -320,6 +325,17 @@
   };
   // 同时做着两件以上的时间
   const together = (list) => weigh(list).reduce((a, v) => a + (v.w < 1 ? (v.e - v.s) * v.w : 0), 0);
+  // 画日历用：同一件事中间只断了不到一分钟的，连成一块。误点几秒再点回来，不该把一段切成几截
+  const runs = (list) => {
+    const out = [], last = new Map();
+    for (const v of [...list].sort((a, b) => a.s - b.s)) {
+      const p = v.id !== IDLE && last.get(v.id);
+      if (p && v.s - p.e < MIN) { p.e = Math.max(p.e, v.e); if (v.live) p.live = true; } else { const c = { ...v }; out.push(c); last.set(v.id, c); }
+    }
+    return out;
+  };
+  // 正在做的这件，从什么时候算起：跟日历上那一块的开头一致
+  const since = (d, c) => { let s = c.s; if (c.id !== IDLE) for (const v of d.sessions.filter((x) => x.id === c.id).sort((a, b) => b.s - a.s)) { if (s - v.e < MIN) s = Math.min(s, v.s); else break; } return s; };
   // 并排画：给每段加上第几列 at、一共几列 of。交接时重叠不到一分钟的不分列
   const lanes = (list) => {
     const out = list.map((v) => ({ ...v })).sort((a, b) => a.s - b.s || b.e - a.e); let group = [], ends = [], far = -Infinity;
@@ -355,5 +371,5 @@
     }
     return out;
   };
-  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, real, weigh, together, lanes, title });
+  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, real, weigh, together, runs, since, lanes, title });
 });
