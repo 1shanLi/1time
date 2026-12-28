@@ -108,9 +108,9 @@ fn main() {
         .manage(bar::Shared::default()).manage(Mutex::new(None::<TrayItems>))
         .invoke_handler(tauri::generate_handler![load, save, open_main, show_main, tray_sync, quit, open_at_start, bar::bar_hit, bar::bar_place, bar::bar_focus, bar::bar_show, bar::bar_drag, bar::bar_drop])
         .setup(|app| {
-            let h = app.handle();
+            #[cfg(target_os = "macos")] app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            let h = &app.handle().clone();
             #[cfg(target_os = "macos")] {
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
                 let p = |t: &str, k: fn(&AppHandle, Option<&str>) -> tauri::Result<PredefinedMenuItem<Wry>>| k(h, Some(t));
                 app.set_menu(Menu::with_items(h, &[
                     &Submenu::with_items(h, "在做", true, &[&p("隐藏", PredefinedMenuItem::hide)?, &PredefinedMenuItem::separator(h)?, &p("退出在做", PredefinedMenuItem::quit)?])?,

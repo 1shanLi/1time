@@ -52,6 +52,7 @@ mod imp {
         }
     }
     pub fn show_bar(win: &WebviewWindow) { ns(win).orderFrontRegardless() }
+    pub fn ignore(win: &WebviewWindow, on: bool) { let _ = win.set_ignore_cursor_events(on); }
     pub fn typing(win: &WebviewWindow, on: bool) {
         let w = ns(win);
         TYPING.store(on, Relaxed);
@@ -94,20 +95,21 @@ mod imp {
     use windows::Win32::UI::WindowsAndMessaging::*;
     static BEFORE: AtomicIsize = AtomicIsize::new(0);
     fn h(win: &WebviewWindow) -> HWND { HWND(win.hwnd().unwrap().0 as _) }
-    pub fn setup_bar(win: &WebviewWindow) {
-        unsafe { let e = GetWindowLongPtrW(h(win), GWL_EXSTYLE); SetWindowLongPtrW(h(win), GWL_EXSTYLE, e | (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize); }
-    }
+    // 样式自己改，不走外壳库：它每次改样式都会重新“显示”一次窗口，会抢走你正在用的软件的焦点
+    fn style(win: &WebviewWindow, add: WINDOW_EX_STYLE, del: WINDOW_EX_STYLE) { unsafe { let e = GetWindowLongPtrW(h(win), GWL_EXSTYLE); SetWindowLongPtrW(h(win), GWL_EXSTYLE, (e & !(del.0 as isize)) | add.0 as isize); } }
+    const NONE: WINDOW_EX_STYLE = WINDOW_EX_STYLE(0);
+    pub fn setup_bar(_: &WebviewWindow) {}
+    pub fn ignore(win: &WebviewWindow, on: bool) { let f = WS_EX_TRANSPARENT | WS_EX_LAYERED; if on { style(win, f, NONE) } else { style(win, NONE, f) } }
     pub fn keep_awake() {}
-    pub fn show_bar(win: &WebviewWindow) { unsafe { let _ = ShowWindow(h(win), SW_SHOWNOACTIVATE); let _ = SetWindowPos(h(win), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } }
+    pub fn show_bar(win: &WebviewWindow) { let _ = win.show(); style(win, WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, NONE); unsafe { let _ = SetWindowPos(h(win), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } }
     pub fn typing(win: &WebviewWindow, on: bool) {
         unsafe {
-            let e = GetWindowLongPtrW(h(win), GWL_EXSTYLE);
             if on {
                 BEFORE.store(GetForegroundWindow().0 as isize, Relaxed);
-                SetWindowLongPtrW(h(win), GWL_EXSTYLE, e & !(WS_EX_NOACTIVATE.0 as isize));
+                style(win, NONE, WS_EX_NOACTIVATE);
                 let _ = SetForegroundWindow(h(win)); let _ = win.set_focus();
             } else {
-                SetWindowLongPtrW(h(win), GWL_EXSTYLE, e | WS_EX_NOACTIVATE.0 as isize);
+                style(win, WS_EX_NOACTIVATE, NONE);
                 let b = BEFORE.load(Relaxed); if b != 0 && GetForegroundWindow() == h(win) { let _ = SetForegroundWindow(HWND(b as _)); }
             }
         }
@@ -135,6 +137,7 @@ mod imp { // 只用来在开发机上跑
     pub fn setup_bar(_: &WebviewWindow) {}
     pub fn keep_awake() {}
     pub fn show_bar(win: &WebviewWindow) { let _ = win.show(); }
+    pub fn ignore(win: &WebviewWindow, on: bool) { let _ = win.set_ignore_cursor_events(on); }
     pub fn typing(win: &WebviewWindow, on: bool) { if on { let _ = win.set_focus(); } }
     pub fn displays(win: &WebviewWindow) -> Vec<Display> {
         win.available_monitors().unwrap_or_default().iter().enumerate().map(|(i, m)| { let r = m.work_area(); Display { id: i as f64, work: Rect { x: r.position.x as f64, y: r.position.y as f64, w: r.size.width as f64, h: r.size.height as f64 }, s: m.scale_factor() } }).collect()

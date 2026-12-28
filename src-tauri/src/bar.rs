@@ -75,9 +75,9 @@ pub fn bar_hit(app: AppHandle, v: Hit) {
 #[tauri::command]
 pub fn bar_place(app: AppHandle, place: Place) { lock(&app).place = place; layout(&app); }
 #[tauri::command]
-pub fn bar_focus(app: AppHandle, on: bool) { on_main(&app, move |a| if let Some(w) = win(a) { if on { let _ = w.set_ignore_cursor_events(false); } os::typing(&w, on); }); }
+pub fn bar_focus(app: AppHandle, on: bool) { on_main(&app, move |a| if let Some(w) = win(a) { if on { os::ignore(&w, false); } os::typing(&w, on); }); }
 #[tauri::command]
-pub fn bar_show(app: AppHandle, on: bool) { on_main(&app, move |a| if let Some(w) = win(a) { if on { os::show_bar(&w); let _ = w.set_ignore_cursor_events(true); } else { let _ = w.hide(); } let mut b = lock(a); b.shown = on; b.inside = false; }); }
+pub fn bar_show(app: AppHandle, on: bool) { on_main(&app, move |a| if let Some(w) = win(a) { if on { os::show_bar(&w); os::ignore(&w, true); } else { let _ = w.hide(); } let mut b = lock(a); b.shown = on; b.inside = false; }); }
 #[tauri::command]
 pub fn bar_drag(app: AppHandle) {
     let Some(w) = win(&app) else { return };
@@ -142,7 +142,7 @@ fn step(app: &AppHandle) -> u64 {
     let now = within(if h.open { 6.0 } else { 0.0 });
     if now != b.inside {
         b.inside = now; b.last = (x, y); drop(b);
-        let _ = w.set_ignore_cursor_events(!now);
+        os::ignore(&w, !now);
         let _ = app.emit("mouse", Mouse { inside: now, x, y });
     } else if now && h.open && b.last != (x, y) { b.last = (x, y); drop(b); let _ = app.emit("mouse", Mouse { inside: now, x, y }); }
     if now || h.open { 12 } else if within(260.0) { 16 } else { 50 } // 靠近时读得更勤，平时省电
