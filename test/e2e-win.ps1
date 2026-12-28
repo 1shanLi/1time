@@ -1,4 +1,4 @@
-param($Exe, $Out)
+﻿param($Exe, $Out)
 $ErrorActionPreference = 'Continue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 New-Item -ItemType Directory -Force $Out | Out-Null; $D = "$env:TEMP\zaizuo-data"; $env:ZAIZUO_DATA = $D
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
