@@ -82,51 +82,54 @@ let shownId = null;
 function render() {
   if (!st || !g) return;
   if (st.theme !== theme) applyTheme(st.theme);
-  const now = Date.now(), d0 = Store.dayStart(now), sum = Store.totals(st, d0, Store.addDays(d0, 1), now), cur = st.current;
+  const now = Date.now(), d0 = Store.dayStart(now), sum = Store.totals(st, d0, Store.addDays(d0, 1), now), cur = st.live[0], many = st.live.length > 1, on = new Set(st.live.map((v) => v.id)), rest = on.has(Store.IDLE);
   rows = st.activities.filter((a) => !a.archived);
   if (theme === 'pixel') rows = [...rows.filter((a) => a.id === Store.IDLE), ...rows.filter((a) => a.id !== Store.IDLE)]; // 空闲是天台，在最上面
   const nw = rowsEl.querySelector('.new'); let els = [...rowsEl.querySelectorAll('.row:not(.new)')];
   while (els.length > rows.length) els.pop().remove();
-  while (els.length < rows.length) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="key"></span><span class="sw"></span><span class="n"><b><span></span>${CIRCLE}</b></span><span class="t num"></span><button class="x" title="从列表移除，记录保留"><svg class="i" viewBox="0 0 16 16"><path d="M4.500 4.500l7 7M11.500 4.500l-7 7"/></svg></button>`; nw ? nw.before(r) : rowsEl.append(r); els = [...rowsEl.querySelectorAll('.row:not(.new)')]; } // 正在打字的那一行不能挪动，否则会丢焦点
+  while (els.length < rows.length) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="key"></span><span class="sw"></span><span class="n"><b><span></span>${CIRCLE}</b></span><span class="t num"></span><button class="p"></button><button class="x" title="从列表移除，记录保留"><svg class="i" viewBox="0 0 16 16"><path d="M4.500 4.500l7 7M11.500 4.500l-7 7"/></svg></button>`; nw ? nw.before(r) : rowsEl.append(r); els = [...rowsEl.querySelectorAll('.row:not(.new)')]; } // 正在打字的那一行不能挪动，否则会丢焦点
   let car = null, k = 0;
   rows.forEach((r, i) => {
-    const el = els[i], is = r.id === cur.id && !st.gap, t = sum[r.id] >= 1000 ? Store.dur(sum[r.id]) : '', one = r.name.length <= 8;
-    const cls = `row k${r.color}${is ? ' is' : ''}${over === i || over === 'x' + i ? ' over' : ''}${one ? ' one' : ''}${t ? ' timed' : ''}`;
+    const el = els[i], is = on.has(r.id) && !st.gap, t = r.id !== Store.IDLE && sum[r.id] >= 1000 ? Store.long(sum[r.id]) : '', one = r.name.length <= 8;
+    const cls = `row k${r.color}${is ? ' is' : ''}${over === i || over === 'x' + i || over === 'p' + i ? ' over' : ''}${one ? ' one' : ''}${t ? ' timed' : ''}`;
     if (el.className !== cls) el.className = cls;
     el.dataset.i = i; el.style.height = heightOf(r) + 'px';
     text(el.children[0], r.id === Store.IDLE ? '0' : String(++k)); el.children[1].className = `sw k${r.color}`;
     text(el.children[2].firstChild.firstChild, r.name); text(el.children[3], t);
-    el.children[4].classList.toggle('hot', over === 'x' + i);
-    if (is) car = el;
+    const p = el.children[4], x = el.children[5]; // 正在做的可以停下，别的可以加进来同时做；什么都没做时直接点就行，不用这个按钮
+    p.hidden = !!st.gap || rest || r.id === Store.IDLE; text(p, is ? '停下' : '同时做'); p.classList.toggle('hot', over === 'p' + i);
+    x.hidden = is; x.classList.toggle('hot', over === 'x' + i);
+    if (is && !car) car = el;
   });
   $('car').hidden = !car;
   if (car) $('car').style.transform = `translateY(${car.offsetTop + (rows[+car.dataset.i].id === Store.IDLE ? 20 : 0)}px)`;
   $('cable').style.height = listFull() - T.idle + 'px';
 
-  const all = Object.entries(sum).reduce((a, [q, v]) => a + (q === Store.IDLE ? 0 : v), 0);
+  const list = Store.slices(st, d0, Store.addDays(d0, 1), now), all = Store.real(list);
   tools.classList.toggle('msg', !!gone);
-  text($('tl'), gone ? `已移除 ${gone.name}` : '今天'); text($('sum'), gone ? '' : Store.dur(all));
+  text($('tl'), gone ? `已移除 ${gone.name}` : '今天'); text($('sum'), gone ? '' : Store.long(all));
   tools.querySelector('[data-go=undo]').hidden = !gone;
-  for (const go_ of ['style', 'add', 'stats', 'cal']) tools.querySelector(`[data-go=${go_}]`).hidden = !!gone;
+  for (const go_ of ['style', 'add', 'cal']) tools.querySelector(`[data-go=${go_}]`).hidden = !!gone;
 
-  const a = st.activities.find((v) => v.id === cur.id) || {}, key = st.gap ? 'gap' : cur.id;
+  const a = st.activities.find((v) => v.id === cur.id) || {}, key = st.gap ? 'gap' : [...on].join(), nm = Store.title(st);
   if (shownId !== key) { nameEl.classList.remove('in'); void nameEl.offsetWidth; if (shownId) nameEl.classList.add('in'); shownId = key; }
   const nc = st.gap ? 'ask k0' : 'k' + a.color; if (nowEl.className !== nc) nowEl.className = nc;
-  nameEl.classList.toggle('two', theme === 'pixel' && !st.gap && a.name.length > 8);
-  text(nameEl, st.gap ? '刚才在做什么？' : a.name);
+  nameEl.classList.toggle('two', theme === 'pixel' && !st.gap && [...nm].reduce((x, c) => x + (c > '\u2e7f' ? 1 : 0.5), 0) > 8); // 字母和符号只占半格
+  text(nameEl, st.gap ? '刚才在做什么？' : nm);
   const ct = Store.dur(st.gap ? st.gap.e - st.gap.s : now - cur.s); text(clockEl, ct);
-  const c = sum[cur.id] || 0, more = c - (now - Math.max(cur.s, d0)) >= 1000, s0 = Store.clock(cur.s);
+  const c = sum[cur.id] || 0, more = !rest && c - (now - Math.max(cur.s, d0)) >= 1000, s0 = Store.clock(cur.s);
   text(subEl, st.gap ? { apple: `离开了 ${Store.clock(st.gap.s)} – ${Store.clock(st.gap.e)}`, paper: `离开了\n${Store.clock(st.gap.s)}`, code: `离开 ${Store.clock(st.gap.s)}`, pixel: `离开 ${Store.clock(st.gap.s)}` }[theme]
-    : { apple: `${s0} 开始${more ? `，今天共 ${Store.dur(c)}` : ''}`, paper: `${s0}\n开始`, code: `自 ${s0}`, pixel: `${s0} 起` }[theme]);
+    : many ? { apple: `${s0} 起，同时做 ${on.size} 件`, paper: `${s0}\n起`, code: `自 ${s0}`, pixel: `${s0} 起` }[theme]
+    : { apple: `${s0} 开始${more ? `，今天共 ${Store.long(c)}` : ''}`, paper: `${s0}\n开始`, code: `自 ${s0}`, pixel: `${s0} 起` }[theme]);
   if (T.big === 'dots' && (open || P.v > 0)) dots(big, ct, T.w - 36);
 
   if (open || P.v > 0) {
-    const list = Store.slices(st, d0, Store.addDays(d0, 1), now), a0 = list.length ? list[0].s : now, z = Math.max(1, now - a0);
-    while (band.children.length > list.length) band.lastChild.remove();
-    while (band.children.length < list.length) band.append(document.createElement('i'));
+    const l = Store.lanes(list.filter((v) => v.id !== Store.IDLE)), a0 = l.length ? l[0].s : now, z = Math.max(1, now - a0);
+    while (band.children.length > l.length) band.lastChild.remove();
+    while (band.children.length < l.length) band.append(document.createElement('i'));
     const pick = typeof over === 'number' && rows[over] ? rows[over].id : null;
-    band.classList.toggle('pick', !!pick && list.some((v) => v.id === pick));
-    list.forEach((v, i) => { const e = band.children[i]; e.className = kind(v.id) + (v.id === pick ? ' hit' : ''); e.style.left = ((v.s - a0) / z) * 100 + '%'; e.style.width = `max(1px, calc(${((v.e - v.s) / z) * 100}% - 1px))`; });
+    band.classList.toggle('pick', !!pick && l.some((v) => v.id === pick));
+    l.forEach((v, i) => { const e = band.children[i]; e.className = kind(v.id) + (v.id === pick ? ' hit' : ''); e.style.left = ((v.s - a0) / z) * 100 + '%'; e.style.width = `max(1px, calc(${((v.e - v.s) / z) * 100}% - 1px))`; e.style.top = (v.at / v.of) * 100 + '%'; e.style.height = 100 / v.of + '%'; });
   }
   const q = $('measure'), wOf = (el, t) => { const s = getComputedStyle(el); for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'fontVariantNumeric']) q.style[k] = s[k]; q.textContent = t; return q.getBoundingClientRect().width; };
   clockW = wOf(clockEl, ct.replace(/\d/g, '0'));
@@ -156,7 +159,7 @@ function what(x, y) {
   const b = el.closest('[data-go]'), r = el.closest('.row');
   if (b) return b.dataset.go;
   if (!r || r.classList.contains('new')) return null;
-  return el.closest('.x') ? 'x' + r.dataset.i : +r.dataset.i;
+  return el.closest('.x') ? 'x' + r.dataset.i : el.closest('.p') ? 'p' + r.dataset.i : +r.dataset.i;
 }
 
 // ———— 在面板里直接加、删、换风格 ————
@@ -192,6 +195,7 @@ function command(w) {
   if (w === 'undo') { if (gone) api.act('restore', gone.id); gone = null; return; }
   if (w.startsWith('theme:')) { grace = 1600; return api.act('theme', w.slice(6)); } // 换风格后面板大小会变，多留一会儿方便接着换
   if (w[0] === 'x') return remove(+w.slice(1));
+  if (w[0] === 'p') { const a = rows[+w.slice(1)]; return a && api.act('toggle', a.id); } // 面板留着，看得到几件都亮着
   hold = true; setOpen(false); api.openMain(w);
 }
 
@@ -229,8 +233,9 @@ const end = (e) => {
   hold = true; clearTimeout(timer);
   const id = rows[w].id;
   if (st.gap) { api.act('answerGap', id); setTimeout(() => setOpen(false), 120); return; }
-  if (id !== st.current.id) api.act('switchTo', id);
-  setTimeout(() => setOpen(false), id === st.current.id ? 0 : theme === 'pixel' || theme === 'paper' ? 220 : 100); // 先看到换成新的一件，再收起
+  const same = st.live.length === 1 && st.live[0].id === id;
+  if (!same) api.act('switchTo', id);
+  setTimeout(() => setOpen(false), same ? 0 : theme === 'pixel' || theme === 'paper' ? 220 : 100); // 先看到换成新的一件，再收起
 };
 addEventListener('pointerup', end);
 addEventListener('pointercancel', end);
@@ -245,5 +250,5 @@ api.on('state', (v) => {
   if (n !== rows.length) { size(); report(); }
   go();
 });
-(function beat() { setTimeout(() => { render(); beat(); }, 1000 - ((Date.now() - (st ? st.current.s : 0)) % 1000) + 4); })(); // 对准整秒跳动
+(function beat() { setTimeout(() => { render(); beat(); }, 1000 - ((Date.now() - (st ? st.live[0].s : 0)) % 1000) + 4); })(); // 对准整秒跳动
 Promise.all(['14px Mono', '700 14px Mono', '24px Pixel', '20px Kai'].map((f) => document.fonts.load(f, '在0'))).then(() => render());

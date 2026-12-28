@@ -8,17 +8,19 @@ const place = () => { const p = prefs(); return { side: p.side || 'right', dx: p
 
 function saveNow() { clearTimeout(saveTimer); saveTimer = 0; const text = JSON.stringify(store.d, null, 1); return (saving = saving.then(() => invoke('save', { text })).catch((e) => console.error('保存失败', e))); }
 const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 150); };
-const snapshot = () => ({ activities: store.d.activities, sessions: store.d.sessions, current: store.d.current, gap: store.d.gap, theme: themeNow() });
+const snapshot = () => ({ activities: store.d.activities, sessions: store.d.sessions, live: store.d.live, gap: store.d.gap, theme: themeNow() });
 function push() {
   const s = snapshot(); api.tell('state', s); if (mainReady) emit('state', s);
-  invoke('tray_sync', { name: store.activity(store.d.current.id).name, theme: themeNow(), shown: !prefs().hidden });
+  invoke('tray_sync', { name: Store.title(store.d), theme: themeNow(), shown: !prefs().hidden });
 }
 const ACTIONS = {
   switchTo: (now, id) => store.switchTo(id, now),
-  answerGap: (now, id) => store.answerGap(id),
+  toggle: (now, id) => store.toggle(id, now),
+  answerGap: (now, id) => store.answerGap(id, now),
   paint: (now, s, e, id) => store.paint(s, e, id, now),
-  reassign: (now, s, id) => store.reassign(s, id, now),
-  retime: (now, s, a, b) => store.retime(s, a, b, now),
+  erase: (now, id, s) => store.erase(id, s, now),
+  reassign: (now, id, s, to, keep) => store.reassign(id, s, to, now, keep),
+  retime: (now, id, s, a, b) => store.retime(id, s, a, b, now),
   recolor: (now, id, c) => store.recolor(id, c),
   add: (now, name) => store.add(name),
   rename: (now, id, name) => store.rename(id, name),
@@ -37,7 +39,7 @@ function run(name, args) {
 function tick() { if (store.beat(Date.now())) push(); saveNow(); }
 
 async function openMain(view) {
-  view = ['cal', 'stats', 'add'].includes(view) ? view : null;
+  view = ['cal', 'add'].includes(view) ? view : null;
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const made = await invoke('open_main', { bounds: prefs().win || null, title: TONE[themeNow()], bg: BG[themeNow()] || (dark ? [36, 38, 43] : [255, 255, 255]) });
   if (made) wantView = view; else if (view) emit('view', view);
@@ -45,7 +47,7 @@ async function openMain(view) {
 api.act = async (name, ...args) => run(name, args);
 api.openMain = openMain;
 const MENU = {
-  cal: () => openMain('cal'), stats: () => openMain('stats'), open: () => openMain(),
+  cal: () => openMain('cal'), open: () => openMain(),
   show: () => { prefs().hidden = !prefs().hidden; invoke('bar_show', { on: !prefs().hidden }); push(); saveSoon(); },
   home: () => { Object.assign(prefs(), { side: 'right', dx: 10, vside: 'bottom', dy: 10 }); delete prefs().display; invoke('bar_place', { place: place() }); saveSoon(); },
   quit: async () => { store.beat(Date.now()); await saveNow(); invoke('quit'); },

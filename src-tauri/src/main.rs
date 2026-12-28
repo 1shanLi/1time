@@ -20,7 +20,12 @@ fn read(p: &PathBuf) -> Option<String> {
 fn load(app: AppHandle) -> Option<String> {
     let d = dir(&app); let _ = fs::create_dir_all(&d);
     let (f, bak) = (d.join("data.json"), d.join("data.backup.json"));
-    if let Some(s) = read(&f) { let _ = fs::copy(&f, &bak); return Some(s) }
+    if let Some(s) = read(&f) {
+        let _ = fs::copy(&f, &bak);
+        // 同一时间只能做一件事的旧格式，换成新格式之前单独留一份，不再改动它
+        let old = d.join("data.v1.json"); if !old.exists() && serde_json::from_str::<Value>(&s).is_ok_and(|v| v["live"].is_null()) { let _ = fs::copy(&f, &old); }
+        return Some(s)
+    }
     if f.exists() { let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_millis()).unwrap_or(0); let _ = fs::rename(&f, d.join(format!("data.json.damaged-{t}"))); }
     read(&bak)
 }
@@ -88,7 +93,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let refs: Vec<&dyn IsMenuItem<Wry>> = themes.iter().map(|(_, i)| i as &dyn IsMenuItem<Wry>).collect();
     let login = CheckMenuItem::with_id(app, "login", "开机自动打开", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
-    let menu = Menu::with_items(app, &[&item("cal", "打开日历")?, &item("stats", "打开统计")?, &sep()?, &show, &Submenu::with_items(app, "风格", true, &refs)?, &item("home", "小条回到右下角")?, &login, &item("folder", "打开数据文件夹")?, &sep()?, &item("quit", "退出")?])?;
+    let menu = Menu::with_items(app, &[&item("cal", "打开日历")?, &sep()?, &show, &Submenu::with_items(app, "风格", true, &refs)?, &item("home", "小条回到右下角")?, &login, &item("folder", "打开数据文件夹")?, &sep()?, &item("quit", "退出")?])?;
     let mut t = TrayIconBuilder::with_id("tray").menu(&menu).show_menu_on_left_click(cfg!(target_os = "macos"));
     t = if cfg!(target_os = "macos") { t.icon_templated(tauri::include_image!("../src/assets/trayTemplate@2x.png")) } else { t.icon(tauri::include_image!("../src/assets/tray.png")) };
     t.on_menu_event(move |a, e| match e.id().as_ref() {

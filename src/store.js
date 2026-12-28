@@ -1,6 +1,9 @@
 // 记录逻辑。没有界面、没有文件读写，方便单独测试。
-// 核心只有一条规则：时间线上任何一刻最多属于一件事。
-// 所有修改（补记、拖动边缘、改成别的事、清除）都归结为 paint(从, 到, 哪件事)。
+// 几条规则：
+// 1. 不同的事可以同时做，各记各的；同一件事自己不会重叠，重叠或相接就并成一段。
+// 2. “空闲”就是什么都没在做，只填别的事没占的地方，永远不会盖掉记录。
+// 3. live 是正在做的几件（按开始先后），至少有一项；什么都没做时只有空闲。
+// 每个操作只管增减，最后统一由 _tidy 整理成符合上面规则的样子。
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Store = factory();
@@ -8,8 +11,28 @@
   const MIN = 60e3;
   const IDLE = 'idle';
   const AWAY = 10 * MIN; // 超过这么久没有心跳，视为电脑合上或程序没开
-  const SLIP = 3e3; // 点错又马上改：不到 3 秒的一段并入后一件事，其余一律按秒记下
+  const SLIP = 3e3; // 点错又马上改：不到 3 秒的一段不留，其余一律按秒记下
   const TOUCH = 50; // 两段间隔小于这么久视为相接
+
+  // 把一组记录并成互不重叠的时间段 [从, 到]，空闲不算
+  const union = (list) => {
+    const out = [];
+    for (const v of list.filter((x) => x.id !== IDLE && x.e > x.s).sort((x, y) => x.s - y.s)) {
+      const p = out[out.length - 1];
+      if (p && v.s <= p[1]) p[1] = Math.max(p[1], v.e); else out.push([v.s, v.e]);
+    }
+    return out;
+  };
+
+  // 同一件事的几段：重叠或相接的并起来
+  const merge = (list) => {
+    const out = [];
+    for (const v of list.filter((x) => x.e > x.s).sort((x, y) => x.s - y.s)) {
+      const p = out[out.length - 1];
+      if (p && v.s - p.e < TOUCH) p.e = Math.max(p.e, v.e); else out.push({ id: v.id, s: v.s, e: v.e });
+    }
+    return out;
+  };
 
   class Store {
     constructor(data, now, seed) {
@@ -18,10 +41,10 @@
       } else {
         const names = seed && seed.length ? seed : [];
         this.d = {
-          version: 1,
+          version: 2,
           activities: names.map((name, i) => ({ id: 'a' + (i + 1), name })).concat({ id: IDLE, name: '空闲' }),
           sessions: [],
-          current: { id: IDLE, s: now },
+          live: [{ id: IDLE, s: now }],
           gap: null,
           seen: now,
         };
@@ -30,7 +53,10 @@
       if (!this.d.sessions) this.d.sessions = [];
       for (const a of this.d.activities) if (a.color == null) a.color = a.id === IDLE ? 0 : this._freeColor();
       if (!this.d.activities.some((a) => a.id === IDLE)) this.d.activities.push({ id: IDLE, name: '空闲' });
-      if (!this.d.current || !this.activity(this.d.current.id)) this.d.current = { id: IDLE, s: now };
+      if (!this.d.live) { this.d.live = this.d.current ? [this.d.current] : []; delete this.d.current; } // 旧版同一时间只有一件
+      this.d.version = 2;
+      this.d.live = this.d.live.filter((v) => this.activity(v.id));
+      this._tidy(now);
     }
 
     // 八种颜色按固定顺序分配，不够用时挑用得最少的
@@ -45,149 +71,160 @@
     activity(id) { return this.d.activities.find((a) => a.id === id); }
 
     snap() {
-      this.undoStack.push(JSON.stringify([this.d.sessions, this.d.current, this.d.gap]));
+      this.undoStack.push(JSON.stringify([this.d.sessions, this.d.live, this.d.gap]));
       if (this.undoStack.length > 60) this.undoStack.shift();
     }
     undo() {
       const s = this.undoStack.pop();
       if (!s) return false;
-      [this.d.sessions, this.d.current, this.d.gap] = JSON.parse(s);
+      [this.d.sessions, this.d.live, this.d.gap] = JSON.parse(s);
       return true;
     }
+
+    doing(id) { return this.d.live.some((v) => v.id === id); }
 
     // 每半分钟调用一次，也在启动和唤醒时调用。返回 true 表示发现了一段离开。
     beat(now) {
       const d = this.d;
       const last = d.seen;
       d.seen = now;
-      if (now - last < AWAY) return false;
+      if (now - last < AWAY || this.doing(IDLE)) return false; // 本来就空闲，整段仍算空闲，不打扰
       // 离开后的短暂唤醒（合盖时系统会自己醒几秒）不算回来过
-      if (d.gap && d.current.s === d.gap.e && last - d.gap.e < AWAY) {
-        this._paint(d.gap.e, last, null);
-        d.gap = { s: d.gap.s, e: now };
-        d.current = { id: d.current.id, s: now };
-        return true;
+      if (d.gap && last - d.gap.e < AWAY && d.live.every((c) => c.s === d.gap.e)) d.gap.e = now;
+      else {
+        for (const c of d.live) this._end(c, last);
+        d.gap = { s: last, e: now };
       }
-      if (d.current.id === IDLE) return false; // 本来就空闲，整段仍算空闲，不打扰
-      if (last > d.current.s) this._insert({ id: d.current.id, s: d.current.s, e: last });
-      d.current = { id: d.current.id, s: now };
-      d.gap = { s: last, e: now };
-      this._tidy();
+      d.live = d.live.map((c) => ({ id: c.id, s: now }));
+      this._tidy(now);
       return true;
     }
 
+    // 只做这一件，其余的都停下
     switchTo(id, now) {
       const d = this.d;
-      if (!this.activity(id) || id === d.current.id) return false;
+      if (!this.activity(id) || (d.live.length === 1 && d.live[0].id === id)) return false;
       this.snap();
       d.seen = Math.max(d.seen, now);
-      const c = d.current;
-      if (now - c.s < SLIP) {
-        d.current = { id, s: c.s };
+      const slip = d.live.filter((c) => now - c.s < SLIP), t = Math.min(now, ...slip.map((c) => c.s)), keep = d.live.find((c) => c.id === id);
+      for (const c of d.live) if (c !== keep && !slip.includes(c)) this._end(c, t);
+      d.live = [keep && !slip.includes(keep) ? keep : { id, s: t }];
+      this._tidy(now);
+      return true;
+    }
+
+    // 同时做：没在做就加进来，正在做就停下，都不影响别的
+    toggle(id, now) {
+      const d = this.d, c = d.live.find((v) => v.id === id);
+      if (!this.activity(id) || id === IDLE) return false;
+      this.snap();
+      d.seen = Math.max(d.seen, now);
+      if (c) {
+        d.live = d.live.filter((v) => v !== c);
+        if (now - c.s >= SLIP) this._end(c, now); else if (!d.live.length) d.live = [{ id: IDLE, s: c.s }];
       } else {
-        this._insert({ id: c.id, s: c.s, e: now });
-        d.current = { id, s: now };
+        const rest = d.live.find((v) => v.id === IDLE), back = d.sessions.find((v) => v.id === id && now - v.e < SLIP);
+        const s = back ? back.e : rest && now - rest.s < SLIP ? rest.s : now; // 刚停下又点回来，接着原来的算
+        if (rest) this._end(rest, s);
+        d.live = d.live.filter((v) => v !== rest).concat({ id, s });
       }
-      this._tidy();
+      this._tidy(now);
       return true;
     }
 
     // 离开的那段时间在做什么
-    answerGap(id) {
+    answerGap(id, now) {
       const g = this.d.gap;
-      if (!g) return false;
+      if (!g || !this.activity(id)) return false;
       this.snap();
-      this._paint(g.s, g.e, id);
+      this.d.sessions.push({ id, s: g.s, e: g.e });
       this.d.gap = null;
-      this._tidy();
+      this._tidy(now);
       return true;
     }
 
-    // 把 [s, e) 改成某件事；id 为 null 表示清空
+    // 补记一段。跟别的事重叠就是同时做，不会盖掉它们
     paint(s, e, id, now) {
       e = Math.min(e, now);
-      if (!(e - s >= 1000)) return false;
+      if (!(e - s >= 1000) || !this.activity(id)) return false;
       this.snap();
-      this._paint(s, e, id, now);
+      this.d.sessions.push({ id, s, e });
       const g = this.d.gap;
       if (g && s < g.e && e > g.s) this.d.gap = null; // 已经在日历里补过，就不用再问
-      this._tidy();
+      this._tidy(now);
       return true;
     }
 
-    // 整段改成另一件事
-    reassign(s, id, now) {
-      const c = this.d.current;
-      if (c.s === s) {
-        if (id === null) return this.paint(s, now, null, now);
-        this.snap();
-        c.id = id;
-        this._tidy();
-        return true;
-      }
-      const x = this.d.sessions.find((v) => v.s === s);
-      return x ? this.paint(x.s, x.e, id, now) : false;
+    _find(id, s) {
+      const live = this.d.live.find((v) => v.id === id && v.s === s), x = live || this.d.sessions.find((v) => v.id === id && v.s === s);
+      return x ? { x, live: !!live } : null;
     }
 
-    // 改一段的起止时间。往外伸会盖住相邻的；往里缩，相接的那件事会补上来
-    retime(s, ns, ne, now) {
-      const c = this.d.current, live = c.s === s;
-      const x = live ? { id: c.id, s: c.s, e: now } : this.d.sessions.find((v) => v.s === s);
-      if (!x) return false;
-      if (live) ne = x.e;
-      ne = Math.min(ne, now);
-      if (!(ne - ns >= 1000) || (ns === x.s && ne === x.e)) return false;
-      const prev = this.d.sessions.find((v) => Math.abs(v.e - x.s) < TOUCH);
-      const next = live ? null : this.d.sessions.find((v) => Math.abs(v.s - x.e) < TOUCH) || (Math.abs(c.s - x.e) < TOUCH ? c : null);
+    // 清除一段；正在做的那件从现在重新算起
+    erase(id, s, now) {
+      const f = this._find(id, s);
+      if (!f) return false;
       this.snap();
-      if (live) {
-        if (ns < x.s) { this._paint(ns, x.s, x.id); this.d.current.s = x.s; } else { this._paint(x.s, ns, prev ? prev.id : null); this.d.current.s = ns; }
-      } else {
-        if (ns < x.s) this._paint(ns, x.s, x.id); else if (ns > x.s) this._paint(x.s, Math.min(ns, x.e), prev ? prev.id : null);
-        if (ne > x.e) this._paint(x.e, ne, x.id); else if (ne < x.e) this._paint(Math.max(ne, x.s), x.e, next ? next.id : null);
-        this._paint(ns, ne, x.id);
-      }
-      this._tidy();
+      if (f.live) f.x.s = now; else this.d.sessions = this.d.sessions.filter((v) => v !== f.x);
+      this._tidy(now);
       return true;
     }
 
-    _insert(x) {
-      if (x.e - x.s < 1000) return;
-      this.d.sessions.push(x);
+    // 整段改成另一件事；keep 为真时原来的也留着，表示那段时间两件同时在做
+    reassign(id, s, to, now, keep) {
+      const f = this._find(id, s), d = this.d;
+      if (!f || !this.activity(to) || to === id) return false;
+      this.snap();
+      if (!keep) { if (f.live) d.live = d.live.filter((v) => v !== f.x); else d.sessions = d.sessions.filter((v) => v !== f.x); }
+      if (f.live && to !== IDLE) {
+        const c = d.live.find((v) => v.id === to);
+        if (c) c.s = Math.min(c.s, s); else d.live.push({ id: to, s });
+      } else d.sessions.push({ id: to, s, e: f.live ? now : f.x.e });
+      this._tidy(now);
+      return true;
     }
 
-    _paint(s, e, id, now) {
-      const d = this.d;
-      const out = [];
-      for (const v of d.sessions) {
-        if (v.e <= s || v.s >= e) { out.push(v); continue; }
-        if (v.s < s) out.push({ id: v.id, s: v.s, e: s });
-        if (v.e > e) out.push({ id: v.id, s: e, e: v.e });
-      }
-      const c = d.current;
-      if (c.s < e) {
-        if (c.s < s) out.push({ id: c.id, s: c.s, e: s });
-        d.current = { id: c.id, s: e };
-      }
-      if (id) out.push({ id, s, e });
-      d.sessions = out;
+    // 改一段的起止时间。前后紧挨着的那件跟着这条边一起动；够不着的不受影响，也不会被整段盖掉
+    retime(id, s, ns, ne, now) {
+      const f = this._find(id, s), d = this.d;
+      if (!f) return false;
+      const x = f.x, S = x.s, E = f.live ? now : x.e;
+      ne = f.live ? now : Math.min(ne, now);
+      if (!(ne - ns >= 1000) || (ns === S && ne === E)) return false;
+      this.snap();
+      const others = d.sessions.concat(d.live).filter((v) => v !== x), near = (p, q) => Math.abs(p - q) < TOUCH;
+      // 这条边只属于这一件时，才带着邻居动
+      const before = ns !== S && !others.some((v) => near(v.s, S)) ? others.filter((v) => near(v.e, S)) : [];
+      const after = ne !== E && !others.some((v) => near(v.e, E)) ? others.filter((v) => near(v.s, E)) : [];
+      const a = Math.min(ns, E), z = Math.max(ne, S);
+      for (const v of before) if (a - v.s >= 1000) v.e = a;
+      for (const v of after) if ((v.e ?? now) - z >= 1000 || v.e == null) v.s = z;
+      x.s = ns; if (!f.live) x.e = ne;
+      this._tidy(now);
+      return true;
     }
 
-    _tidy() {
-      const d = this.d;
-      const out = [];
-      d.sessions.sort((a, b) => a.s - b.s);
-      for (const v of d.sessions) {
-        const p = out[out.length - 1];
-        if (p && p.id === v.id && v.s - p.e < TOUCH) p.e = v.e;
-        else if (v.e - v.s >= 1000) out.push(v);
+    _end(c, t) { if (t > c.s) this.d.sessions.push({ id: c.id, s: c.s, e: t }); }
+
+    _tidy(now) {
+      const d = this.d, by = new Map();
+      for (const v of d.sessions) by.has(v.id) ? by.get(v.id).push(v) : by.set(v.id, [v]);
+      for (const [id, l] of by) by.set(id, merge(l));
+      const join = (c) => { const l = by.get(c.id) || []; while (l.length && c.s - l[l.length - 1].e < TOUCH) c.s = Math.min(c.s, l.pop().s); return c; };
+      const busy = d.live.filter((v) => v.id !== IDLE).map((c) => join({ id: c.id, s: c.s })).sort((a, b) => a.s - b.s);
+      const cover = union([...by.values()].flat().concat(busy.map((c) => ({ id: c.id, s: c.s, e: Infinity }))));
+      const rest = busy.length ? null : { id: IDLE, s: (d.live.find((v) => v.id === IDLE) || { s: now }).s }, idle = by.get(IDLE) || [];
+      if (rest && cover.length && cover[cover.length - 1][1] > rest.s) { const t = cover[cover.length - 1][1]; idle.push({ id: IDLE, s: rest.s, e: t }); rest.s = t; }
+      const free = []; let i = 0;
+      for (const v of merge(idle)) {
+        let t = v.s;
+        while (i < cover.length && cover[i][1] <= t) i++;
+        for (let j = i; j < cover.length && cover[j][0] < v.e; j++) { if (cover[j][0] > t) free.push({ id: IDLE, s: t, e: cover[j][0] }); t = Math.max(t, cover[j][1]); }
+        if (v.e > t) free.push({ id: IDLE, s: t, e: v.e });
       }
-      const p = out[out.length - 1];
-      if (p && p.id === d.current.id && d.current.s - p.e < TOUCH) {
-        d.current.s = p.s;
-        out.pop();
-      }
-      d.sessions = out;
+      by.set(IDLE, free);
+      d.live = rest ? [join(rest)] : busy;
+      d.sessions = [...by.values()].flat().filter((v) => v.e - v.s >= 1000).sort((a, b) => a.s - b.s || a.e - b.e);
     }
 
     add(name) {
@@ -218,8 +255,7 @@
     archive(id, now) {
       const a = this.activity(id);
       if (!a || id === IDLE) return false;
-      if (this.d.current.id === id) this.switchTo(IDLE, now);
-      if (this.d.current.id === id) return false;
+      if (this.doing(id)) this.toggle(id, now);
       a.archived = true;
       return true;
     }
@@ -241,7 +277,8 @@
   const dayStart = (t) => { const x = new Date(t); x.setHours(0, 0, 0, 0); return +x; };
   const addDays = (t, n) => { const x = new Date(t); x.setDate(x.getDate() + n); return +x; };
   const weekStart = (t) => { const x = new Date(dayStart(t)); return addDays(+x, -((x.getDay() + 6) % 7)); };
-  const all = (d, now) => d.sessions.concat({ id: d.current.id, s: d.current.s, e: Math.max(now, d.current.s), live: true });
+  const all = (d, now) => d.sessions.concat(d.live.map((c) => ({ id: c.id, s: c.s, e: Math.max(now, c.s), live: true })));
+  // 每件事各算各的；几件同时做时，加起来会比实际过去的时间多，总数要用 real
   const totals = (d, from, to, now) => {
     const r = {};
     for (const v of all(d, now)) {
@@ -252,6 +289,10 @@
   };
   const p2 = (n) => String(n).padStart(2, '0');
   const dur = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 3600) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60); };
+  // 看的时候只到分钟：整屏只留大时钟一个在跳。long 用在宽的地方，brief 用在窄格子里
+  const long = (ms) => { const m = Math.floor(Math.max(0, ms) / 6e4), h = Math.floor(m / 60); return h ? `${h}小时${m % 60 ? (m % 60) + '分' : ''}` : m ? m + '分' : '不到1分'; };
+  const brief = (ms) => (ms < 36e5 ? long(ms) : +(Math.floor(ms / 36e4) / 10).toFixed(1) + '小时');
+  const hm = (t) => { const d = new Date(t); return d.getHours() + ':' + p2(d.getMinutes()); };
   const clock = (t) => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
   const monthStart = (t) => { const d = new Date(dayStart(t)); d.setDate(1); return +d; };
   const yearStart = (t) => { const d = new Date(dayStart(t)); d.setMonth(0, 1); return +d; };
@@ -263,12 +304,41 @@
   // 把记录裁到 [from, to) 里
   const slices = (d, from, to, now) => all(d, now).filter((v) => v.e > from && v.s < to && v.e > v.s)
     .map((v) => ({ id: v.id, s: Math.max(v.s, from), e: Math.min(v.e, to), live: v.live }));
+  // 实际过去的时间：同时做几件也只算一次
+  const real = (list) => union(list).reduce((a, [s, e]) => a + e - s, 0);
+  // 画堆叠的柱子用：同时做的那段平分给几件事，叠起来正好是实际过去的时间
+  const weigh = (list) => {
+    const l = list.filter((v) => v.id !== IDLE && v.e > v.s).sort((a, b) => a.s - b.s), cuts = [...new Set(l.flatMap((v) => [v.s, v.e]))].sort((a, b) => a - b), out = [];
+    let i = 0, on = [];
+    for (let k = 0; k < cuts.length - 1; k++) {
+      const s = cuts[k], e = cuts[k + 1];
+      on = on.filter((v) => v.e > s);
+      while (i < l.length && l[i].s <= s) on.push(l[i++]);
+      for (const v of on) out.push({ id: v.id, s, e, w: 1 / on.length });
+    }
+    return out;
+  };
+  // 同时做着两件以上的时间
+  const together = (list) => weigh(list).reduce((a, v) => a + (v.w < 1 ? (v.e - v.s) * v.w : 0), 0);
+  // 并排画：给每段加上第几列 at、一共几列 of。交接时重叠不到一分钟的不分列
+  const lanes = (list) => {
+    const out = list.map((v) => ({ ...v })).sort((a, b) => a.s - b.s || b.e - a.e); let group = [], ends = [], far = -Infinity;
+    const close = () => { for (const v of group) v.of = ends.length; group = []; ends = []; };
+    for (const v of out) {
+      if (v.s > far - MIN) { close(); far = -Infinity; }
+      let k = ends.findIndex((e) => v.s > e - MIN); if (k < 0) k = ends.length;
+      ends[k] = v.e; v.at = k; group.push(v); far = Math.max(far, v.e);
+    }
+    close(); return out;
+  };
+  // 正在做的事合起来怎么称呼
+  const title = (d) => { const n = d.live.map((c) => (d.activities.find((a) => a.id === c.id) || {}).name || ''); return n.length > 2 ? `${n[0]} 等 ${n.length} 件` : n.join(' + '); };
   // 按时间格子累计，edges 是格子边界；返回每格 { 事: 毫秒 }
   const bucket = (list, edges) => {
     const out = edges.slice(1).map(() => ({}));
     for (const v of list) for (let i = 0; i < out.length; i++) {
       const t = Math.min(v.e, edges[i + 1]) - Math.max(v.s, edges[i]);
-      if (t > 0) out[i][v.id] = (out[i][v.id] || 0) + t;
+      if (t > 0) out[i][v.id] = (out[i][v.id] || 0) + t * (v.w ?? 1);
     }
     return out;
   };
@@ -279,22 +349,11 @@
       let t = v.s;
       while (t < v.e) {
         const d = new Date(t), h = d.getHours(), z = Math.min(v.e, +d - (d.getMinutes() * 60 + d.getSeconds()) * 1000 - d.getMilliseconds() + 3600e3);
-        out[h][v.id] = (out[h][v.id] || 0) + z - t;
+        out[h][v.id] = (out[h][v.id] || 0) + (z - t) * (v.w ?? 1);
         t = z;
       }
     }
     return out;
   };
-  const byTask = (list) => {
-    const r = {};
-    for (const v of list) {
-      const x = (r[v.id] ||= { id: v.id, ms: 0, n: 0, max: 0, maxAt: 0 }), t = v.e - v.s;
-      x.ms += t; x.n++; if (t > x.max) { x.max = t; x.maxAt = v.s; }
-    }
-    return Object.values(r).sort((a, b) => b.ms - a.ms);
-  };
-  const LENGTHS = [[0, 5, '5 分钟内'], [5, 15, '5–15 分'], [15, 30, '15–30 分'], [30, 60, '30–60 分'], [60, 120, '1–2 小时'], [120, 1e9, '2 小时以上']];
-  const byLength = (list) => LENGTHS.map(([a, b, name]) => ({ name, n: list.filter((v) => v.e - v.s >= a * MIN && v.e - v.s < b * MIN).length }));
-
-  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, clock, rangeStart, shift, slices, bucket, byHour, byTask, byLength });
+  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, real, weigh, together, lanes, title });
 });

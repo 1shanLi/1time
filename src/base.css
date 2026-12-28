@@ -55,8 +55,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 [data-theme=code] .sw { border-radius: 0; width: 8px; }
 [data-theme=pixel] .sw { border-radius: 0; width: 12px; height: 14px; background: linear-gradient(90deg, var(--c) 4px, #17102a 4px 6px, var(--c) 6px); box-shadow: 0 0 0 2px #17102a; }
 [data-theme=pixel] .sw.k0 { background: #17102a; }
-[data-theme=paper] .sw { border-radius: 0; width: 18px; height: 12px; -webkit-mask: url(art/hatch.png) 0 0/96px; mask: url(art/hatch.png) 0 0/96px; }
-[data-theme=paper] .sw.k0 { -webkit-mask: none; mask: none; }
+[data-theme=paper] .sw { border-radius: 0; width: 18px; height: 12px; }
 svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
 [data-theme=pixel] svg.i, [data-theme=code] svg.i { stroke-linecap: butt; stroke-linejoin: miter; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

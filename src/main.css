@@ -1,6 +1,6 @@
 html, body { height: 100%; background: var(--paper); }
 body { display: flex; }
-#scroll, #stats, #log, aside, #month, #pop { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--soft) 45%, transparent) transparent; }
+#scroll, #stats, aside, #month, #pop { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--soft) 45%, transparent) transparent; }
 :focus-visible { outline: 2px solid var(--soft); outline-offset: 1px; }
 [hidden] { display: none !important; }
 
@@ -17,13 +17,16 @@ aside { width: 296px; flex: none; background: var(--side); border-right: 1px sol
 .act .n { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .act .t { color: var(--soft); font-size: var(--n); }
 .act:hover, .act.on { background: color-mix(in srgb, var(--c) 15%, transparent); }
-.act.is { font-weight: 600; } .act.is .t { color: var(--ink); }
+.act.none .n { color: var(--mid); } .act.is { font-weight: 600; } .act.is .t { color: var(--ink); }
 .act:hover .sw, .act.on .sw, .act.is .sw { height: 20px; margin: 0; }
 .act .m { display: none; width: 24px; height: 20px; margin-right: -4px; color: var(--mid); border-radius: 4px; }
 .act .m svg { fill: currentColor; stroke: none; margin: auto; }
 .act .m:hover { color: var(--ink); }
 .act:hover .m, .act:focus-within .m { display: block; }
 .act:hover .t, .act:focus-within .t { display: none; }
+.act .j { display: none; height: 20px; line-height: 20px; padding: 0 7px; border-radius: 4px; font-size: var(--s); font-weight: 400; color: var(--mid); white-space: nowrap; }
+.act:hover .j, .act:focus-within .j { display: block; } #acts.rest .j { display: none; }
+.act .j:hover, .act .m:hover, .pair .j:hover { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--ink); }
 .act.held { z-index: 2; background: var(--paper); box-shadow: 0 0 0 .5px var(--edge), 0 4px 14px rgba(0,0,0,.16); }
 #acts.sorting .act:not(.held) { transition: transform .14s ease-out; }
 #add { margin: 2px 12px 12px; padding: 7px 8px 7px 5px; border-radius: var(--r); display: flex; gap: 7px; align-items: center; color: var(--mid); flex: none; }
@@ -39,20 +42,29 @@ input.bad { border-color: var(--c8); }
 /* —— 右侧顶栏 —— */
 main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 header { height: 56px; padding: 0 16px 0 20px; display: flex; align-items: center; gap: 4px; flex: none; }
-h1 { flex: 1; font-size: var(--n); font-weight: 600; margin-left: 18px; white-space: nowrap; }
-header > button, .ic { height: 28px; padding: 0 10px; border-radius: var(--r); }
+h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--n); font-weight: 600; white-space: nowrap; }
+header > button, .ic { height: 28px; flex: none; white-space: nowrap; padding: 0 10px; border-radius: var(--r); }
 .ic { padding: 0 6px !important; }
 header > button:hover, .ic:hover { background: var(--hover); }
 .seg { display: flex; background: var(--hover); border-radius: var(--r); padding: 2px; }
 .seg button { height: 24px; padding: 0 11px; border-radius: max(0px, calc(var(--r) - 2px)); color: var(--mid); }
 .seg button.sel { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 .5px var(--edge), 0 1px 2px rgba(0,0,0,.08); }
-.seg.big button { height: 26px; padding: 0 16px; }
 #mode { margin-left: 10px; }
+
+/* 顶上一行：这段时间一共多少 */
+#brief { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 26px; padding: 0 20px 12px; color: var(--mid); font-size: var(--s); line-height: 34px; }
+#brief > span { display: flex; gap: 7px; align-items: baseline; white-space: nowrap; }
+#brief .num { font-size: var(--n); color: var(--ink); }
+#brief .all .num { font-size: 22px; } /* 只有左上角的时钟是大字 */
+#brief .chip { display: flex; gap: 8px; align-items: center; height: 28px; line-height: 28px; padding: 0 10px; border-radius: var(--r); background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--ink); align-self: center; }
+#brief .chip .no { color: var(--mid); } #brief .chip:hover .no { color: var(--ink); text-decoration: underline; }
 
 /* —— 日历 —— */
 section { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-#days { display: flex; padding: 5px 0 0 56px; height: 50px; flex: none; border-bottom: 1px solid var(--rule); }
-.day { flex: 1; width: 0; padding: 0 8px; color: var(--mid); line-height: 18px; border-radius: var(--r) 6px 0 0; }
+#days { display: flex; padding: 5px 0 0 56px; height: 54px; flex: none; border-bottom: 1px solid var(--rule); }
+.mini { display: flex; gap: 1px; height: 4px; min-width: 0; border-radius: 2px; overflow: hidden; } .mini i { background: var(--c); min-width: 1px; }
+.day .mini { position: absolute; left: 8px; bottom: 3px; max-width: calc(100% - 16px); }
+.day { position: relative; flex: 1; width: 0; padding: 0 8px; color: var(--mid); line-height: 18px; border-radius: var(--r) 6px 0 0; }
 .day b { font-weight: 500; } .day.is b { font-weight: 600; color: var(--ink); }
 .day .num { display: block; font-size: var(--n); color: var(--soft); }
 #days.v-week .day:hover { background: var(--hover); }
@@ -64,16 +76,18 @@ section { flex: 1; min-height: 0; display: flex; flex-direction: column; positio
 #cols { flex: 1; display: flex; position: relative; background: repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px var(--hour)); }
 .col { flex: 1; width: 0; position: relative; border-left: 1px solid var(--rule); }
 .col.is { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
-.b { position: absolute; left: 2px; right: 3px; border-radius: 4px; background: color-mix(in srgb, var(--c) var(--tint), var(--paper)); overflow: clip; font-size: var(--s); line-height: 16px; }
+.b { position: absolute; border-radius: 4px; background: color-mix(in srgb, var(--c) var(--tint), var(--paper)); overflow: clip; font-size: var(--s); line-height: 16px; }
 .b.tiny { background: var(--c); border-radius: 1px; }
 .b .x { padding: 3px 7px; overflow: hidden; height: 100%; display: flex; flex-flow: column wrap; column-gap: 24px; } /* 时间放不下就折到右边裁掉，不露半截字 */
 .b.tall .x { position: sticky; top: 0; height: auto; flex-wrap: nowrap; } /* 长的一段滚动时，名字停在看得见的地方 */
+.b.half .x { padding-left: 4px; padding-right: 2px; }
 .b.low .x { padding-top: 1px; }
 .b .x > * { width: 100%; }
 .b .nm { overflow: hidden; flex: none; font-weight: 500; }
 .b .r { font-size: var(--m); color: var(--mid); }
 .b.on { background: color-mix(in srgb, var(--c) var(--tint2), var(--paper)); }
 .b.tiny.on { background: var(--d); }
+.b.dim { opacity: .22; }
 .b.live { background: var(--d); color: #fff; border-radius: 4px 4px 0 0; }
 .b.live .r { color: rgba(255,255,255,.82); }
 .b.k0:not(.live):not(.ask) { background: var(--paper); box-shadow: inset 0 0 0 1px var(--rule); color: var(--soft); }
@@ -87,16 +101,6 @@ section { flex: 1; min-height: 0; display: flex; flex-direction: column; positio
 body.sizing, body.sizing * { cursor: ns-resize !important; }
 #zoom { position: absolute; right: 26px; bottom: 16px; display: flex; background: var(--paper); border-radius: var(--r); box-shadow: 0 0 0 .5px var(--edge), 0 2px 8px rgba(0,0,0,.12); padding: 2px; z-index: 4; }
 
-/* 日视图右边的流水 */
-#log { width: 54%; min-width: 350px; max-width: 520px; flex: none; border-left: 1px solid var(--rule); overflow-y: auto; padding: 8px 10px; }
-.log { display: flex; gap: 10px; align-items: center; min-height: 34px; padding: 4px 10px; border-radius: var(--r); width: 100%; }
-.log:hover, .log.on { background: color-mix(in srgb, var(--c) 15%, transparent); }
-.log .r { white-space: nowrap; flex: none; color: var(--soft); font-size: var(--n); }
-.log .n { flex: 1; min-width: 0; } .log .t { font-size: var(--n); }
-.log.k0 .n, .log.k0 .t { color: var(--soft); }
-#log .sum { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 10px 10px; color: var(--mid); } #log .sum .num { font-size: 24px; color: var(--ink); }
-.blank { padding: 28px 20px; color: var(--soft); line-height: 1.7; }
-
 /* 月 */
 #month { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 30px; grid-auto-rows: 1fr; min-height: 0; overflow-y: auto; }
 #month .w { padding: 5px 10px; color: var(--soft); font-size: var(--s); border-bottom: 1px solid var(--rule); }
@@ -106,8 +110,7 @@ body.sizing, body.sizing * { cursor: ns-resize !important; }
 .cell .top { display: flex; justify-content: space-between; align-items: baseline; }
 .cell .top b { font-weight: 500; } .cell.is .top b { font-weight: 600; background: var(--ink); color: var(--paper); border-radius: var(--r); padding: 0 6px; margin-left: -6px; }
 .cell .num { color: var(--mid); font-size: var(--n); }
-.cell .bar { flex: none; display: flex; gap: 1px; height: 7px; margin: 5px 0 6px; border-radius: 2px; overflow: hidden; }
-.cell .bar i { background: var(--c); min-width: 1px; }
+.cell .mini { flex: none; height: 7px; margin: 5px 0 6px; }
 .cell p { display: flex; gap: 6px; align-items: center; font-size: var(--s); line-height: 18px; color: var(--mid); }
 .cell p span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell p .sw { width: 7px; height: 7px; border-radius: 2px; }
@@ -122,6 +125,8 @@ body.sizing, body.sizing * { cursor: ns-resize !important; }
 #pop button.o.is { font-weight: 600; } #pop button.o.is .sw { height: 20px; }
 #pop hr { border: 0; border-top: 1px solid var(--rule); margin: 6px 0; }
 #pop .plain { color: var(--mid); }
+.pair { display: flex; align-items: center; position: relative; } .pair .j { display: none; position: absolute; right: 4px; height: 24px; padding: 0 8px; border-radius: var(--r); font-size: var(--s); color: var(--mid); }
+.pair:hover .j, .pair:focus-within .j { display: block; }
 #pop .name { width: 100%; margin-bottom: 8px; }
 #pop .colors { display: flex; justify-content: space-between; padding: 2px 2px 6px; }
 #pop .colors button { width: 26px; height: 26px; border-radius: var(--r); background: var(--c); }

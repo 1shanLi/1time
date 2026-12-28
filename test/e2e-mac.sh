@@ -15,14 +15,16 @@ cliclick m:$((X-200)),$((Y-200)) w:200 m:$X,$Y; sleep 1; shot 02-open; echo "展
 # 面板高 142+74+9*42+14=608，第 k 行中心
 row() { echo $((B-10-608+74+7+42*($1-1)+21)); }
 cliclick m:$((R-250)),$(row 2) w:200 c:.; sleep 1; node test/show.js $D 点第2行; shot 03-switched; echo "点击后前台：$(front)"
-away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-382+257)),$((B-10-608+23)) w:300; shot 04-tools
+# 第 4 行的“同时做”，面板留着，两件都亮
+away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-250)),$(row 4) w:200 m:$((R-79)),$(row 4) w:200 c:.; sleep 1; node test/show.js $D 第4行同时做; shot 03-parallel
+away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-83)),$((B-10-608+23)) w:300; shot 04-tools
 cliclick c:.; sleep 1; cliclick t:hello; sleep 0.5; shot 05-typing; cliclick kp:return; sleep 0.4; cliclick t:second kp:return; sleep 0.5; cliclick kp:esc; sleep 0.5; node test/show.js $D 连加两件; echo "打字后前台：$(front)"
 away
 for t in code pixel paper; do pkill -x Zaizuo; sleep 1; node test/sample.js $D $t; ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" >> "$OUT/log.txt" 2>&1 & sleep 5; cliclick m:$((X-150)),$((Y-150)) w:100 m:$X,$Y; sleep 1; shot 06-$t; away; done
 # 拖到左上角
 cliclick m:$((X-150)),$((Y-150)) w:120 m:$X,$((Y-6)) w:70 dd:$X,$((Y-6)); for i in $(seq 1 12); do cliclick dm:$((X-(X-120)*i/12)),$((Y-(Y-60)*i/12)); done; cliclick du:120,60; sleep 1; node test/show.js $D 拖到左上; shot 07-dragged; cliclick m:300,400 w:200 m:$(node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/zaizuo-data/data.json")).prefs;console.log((p.dx+60)+","+(p.dy+30+20))'); sleep 1; shot 08-topleft; away
 pkill -x Zaizuo; sleep 1
-# 日历和统计
+# 日历
 for t in apple pixel code paper; do node test/sample.js $D $t; ZAIZUO_OPEN=1 ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" >> "$OUT/log.txt" 2>&1 & sleep 6; shot 09-main-$t; [ $t != paper ] && pkill -x Zaizuo && sleep 1; done
 # 动画录像和占用
 pkill -x Zaizuo; sleep 1; node test/sample.js $D apple; ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" & PID=$!; sleep 6

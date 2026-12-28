@@ -34,6 +34,8 @@ html, body { height: 100%; background: transparent; }
 .row.over { background: var(--hover); }
 .row .x { display: none; width: 24px; height: 24px; margin: 0 -6px 0 -4px; border-radius: var(--r); place-items: center; color: var(--soft); }
 .row.over:not(.k0) .x { display: grid; } .row .x.hot { background: color-mix(in srgb, var(--c8) 24%, transparent); color: var(--ink); }
+.row .p { display: none; height: 24px; padding: 0 8px; margin: 0 -4px 0 0; border-radius: var(--r); font-size: 12px; font-weight: 400; color: var(--mid); flex: none; }
+.row.over .p { display: block; } .row.over:not(.k0) .t { display: none; } .row .p.hot { background: color-mix(in srgb, var(--c) 24%, transparent); color: var(--ink); }
 .row input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: var(--r); outline: none; padding: 3px 8px; user-select: text; -webkit-user-select: text; }
 #measure { position: absolute; visibility: hidden; white-space: nowrap; left: 0; top: 0; }
 
@@ -75,7 +77,7 @@ html, body { height: 100%; background: transparent; }
 [data-theme=paper] .row .n b { overflow: visible; } [data-theme=paper] .row .n { overflow: visible; }
 [data-theme=paper] .row.is .n svg { display: block; position: absolute; left: -12px; top: -5px; width: calc(100% + 24px); height: calc(100% + 10px); overflow: visible; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; animation: ring .22s ease-in-out; }
 [data-theme=paper] .row.is .n path { vector-effect: non-scaling-stroke; }
-[data-theme=paper] #band { height: 12px; margin: 0 22px 10px; background: none; border-radius: 0; } [data-theme=paper] #band i { -webkit-mask: url(art/hatch.png) 0 0/96px; mask: url(art/hatch.png) 0 0/96px; }
+[data-theme=paper] #band { height: 12px; margin: 0 22px 10px; background: none; border-radius: 0; }
 [data-theme=paper] #card.down #band { margin: 10px 22px 0; }
 
 /* ———— 像素：每层楼都一样，亮灯的那层是正在做的 ———— */
@@ -105,6 +107,7 @@ html, body { height: 100%; background: transparent; }
 [data-theme=pixel] #cable { display: block; position: absolute; left: 20px; top: 84px; bottom: 0; width: 2px; background: #666a87; z-index: 1; }
 [data-theme=pixel] #car { display: block; position: absolute; left: 6px; top: 6px; width: 32px; height: 46px; z-index: 2; background: linear-gradient(90deg, transparent 0 11px, #666a87 11px 13px, transparent 13px) 4px 4px/24px 38px no-repeat, linear-gradient(#f7d9a0, #f7d9a0) 4px 4px/24px 38px no-repeat, #8f93ad; transition: transform .2s cubic-bezier(.45,.05,.3,1); }
 [data-theme=pixel] .row .x { width: 28px; height: 28px; margin: 0; position: absolute; right: 10px; top: 12px; background: #17102a; color: var(--ink); }
+[data-theme=pixel] .row .p { height: 28px; margin: 0; position: absolute; right: 42px; top: 12px; background: #17102a; color: var(--ink); font-size: 24px; line-height: 28px; padding: 0 6px; } [data-theme=pixel] .row.is .p { right: 10px; } [data-theme=pixel] .row .p.hot { background: var(--accent); color: #2a1f3d; }
 [data-theme=pixel] .row input { font-size: 24px; height: 36px; border: 2px solid var(--accent); }
 #card #now.ask { --c: var(--accent); }
 [data-theme=code] #card #now.ask { --c: var(--c4); --d: var(--c4); }

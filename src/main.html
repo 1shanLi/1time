@@ -10,18 +10,17 @@
 </aside>
 <main>
   <header>
-    <div class="seg big" id="tab" role="group" aria-label="页面"><button data-v="cal">日历</button><button data-v="stats">统计</button></div>
     <h1 id="title"></h1>
     <button class="ic" id="prev" title="往前（←）" aria-label="往前"><svg class="i" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
     <button id="today">今天</button>
     <button class="ic" id="next" title="往后（→）" aria-label="往后"><svg class="i" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
-    <div class="seg" id="mode" role="group" aria-label="时间范围"><button data-v="day">日</button><button data-v="week">周</button><button data-v="month">月</button><button data-v="year">年</button></div>
+    <div class="seg" id="mode" role="group" aria-label="时间范围"><button data-v="day">日</button><button data-v="week">周</button><button data-v="month">月</button><button data-v="stat">统计</button></div>
   </header>
+  <div id="brief"></div>
   <section id="cal">
     <div id="days"></div>
     <div id="split">
       <div id="scroll"><div id="grid"><div id="hours"></div><div id="cols"></div></div></div>
-      <div id="log"></div>
     </div>
     <div id="month" hidden></div>
     <div id="zoom"><button class="ic" data-z="-1" title="缩小时间刻度" aria-label="缩小"><svg class="i" viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button><button class="ic" data-z="1" title="放大时间刻度（按住 Ctrl 或 ⌘ 滚动也可以）" aria-label="放大"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button></div>

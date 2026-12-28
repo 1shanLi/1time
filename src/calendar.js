@@ -1,19 +1,25 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
-const { MIN, IDLE, dayStart, addDays, dur, clock, rangeStart, shift } = Store;
+const { MIN, IDLE, dayStart, addDays, dur, long, brief, hm, clock, rangeStart, shift } = Store;
 const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const DAY = 864e5;
 
-let st = null, tab = 'cal', view = 'week', at = Date.now(), lit = null, sel = null, busy = false, showGone = false, sorted = false, HOUR = 48;
-try { view = localStorage.view || 'week'; tab = localStorage.tab || 'cal'; HOUR = +localStorage.hour || 48; } catch {}
-const keep = () => { try { Object.assign(localStorage, { view, tab, hour: HOUR }); } catch {} };
+let st = null, only = null, view = 'week', span = 'month', at = Date.now(), lit = null, sel = null, busy = false, showGone = false, sorted = false;
+const scale = { day: 96, week: 48 }; // 一小时多高：日视图只有一天，放大些，短的也看得清
+try { view = localStorage.view || 'week'; span = localStorage.span || 'month'; if (!['day', 'week', 'month', 'stat'].includes(view)) view = 'stat'; scale.week = +localStorage.hour || 48; scale.day = +localStorage.hourDay || 96; } catch {}
+let HOUR = scale[view] || scale.week;
+const keep = () => { try { Object.assign(localStorage, { view, span, hour: scale.week, hourDay: scale.day }); } catch {} };
 
 const act = (id) => st.activities.find((a) => a.id === id) || { id, name: '', color: 0 };
 const nameOf = (id) => act(id).name;
 const K = (id) => 'k' + (act(id).color || 0);
 const sw = (id) => el('span', 'sw ' + K(id));
-const from = () => rangeStart(view, at), to = () => shift(view, from(), 1);
-const sumOf = (o) => Object.entries(o).reduce((a, [k, v]) => a + (k === IDLE ? 0 : v), 0);
+const range = () => (view === 'stat' ? span : view); // 统计里另选按周、按月还是按年
+const from = () => rangeStart(range(), at), to = () => shift(range(), from(), 1);
+const sumOf = (o) => Object.values(o).reduce((a, v) => a + v, 0);
+// 某段时间里要算的记录：空闲不算；选了“只看这件事”就只剩它
+const cut = (a, z, now, data = st) => Store.slices(data, a, z, now).filter((v) => v.id !== IDLE && (!only || v.id === only));
+const on = (id) => st.live.some((v) => v.id === id);
 const minuteOf = (t, day) => { if (t <= day) return 0; if (t >= addDays(day, 1)) return 1440; const d = new Date(t); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 const timeAt = (day, min) => { const d = new Date(day); d.setMinutes(Math.round(min)); return +d; };
 const md = (t) => `${new Date(t).getMonth() + 1}月${new Date(t).getDate()}日`;
@@ -27,38 +33,46 @@ function tip(x, y, kids) {
   t.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, x + 14)) + 'px';
   t.style.top = (y + 18 + r.height > innerHeight ? y - r.height - 10 : y + 16) + 'px';
 }
+const allLine = (l) => (Store.together(l) >= 1000 ? [el('div', '', el('span', '', '实际一共'), el('span', 'num', dur(Store.real(l))))] : []); // 有同时做的，各件加起来会比实际多，说明一下
 const tipLine = (id, ms, name) => el('div', '', sw(id), el('span', '', name || nameOf(id)), el('span', 'num', dur(ms)));
 
 // ———————————————— 日历：日 / 周 ————————————————
 function drawGrid(src) {
   const data = src || st, now = Date.now(), a = from(), n = view === 'week' ? 7 : 1, z = addDays(a, n), today = dayStart(now);
   const days = [], cols = [];
-  const list = Store.all(data, now).filter((v) => v.e > a && v.s < z);
+  const list = Store.all(data, now).filter((v) => v.e > a && v.s < z && v.id !== IDLE); // 空白就是空闲，不画
   if (data.gap) list.push({ ask: true, s: data.gap.s, e: data.gap.e });
+  const each = Array.from({ length: n }, (_, i) => cut(addDays(a, i), addDays(a, i + 1), now, data)), most = Math.max(1, ...each.map(Store.real));
   for (let i = 0; i < n; i++) {
-    const day = addDays(a, i), end = addDays(day, 1), sum = sumOf(Store.totals(data, day, end, now));
-    const h = el('div', 'day' + (day === today ? ' is' : ''), el('b', '', `${WD[new Date(day).getDay()]} ${new Date(day).getDate()}`), el('span', 'num', sum ? dur(sum) : ''));
+    const day = addDays(a, i), end = addDays(day, 1), sum = Store.real(each[i]);
+    const h = el('div', 'day' + (day === today ? ' is' : ''), el('b', '', `${WD[new Date(day).getDay()]} ${new Date(day).getDate()}`), el('span', 'num', sum ? brief(sum) : ''), mini(each[i], sum / most));
     h.dataset.day = day; days.push(h);
     const c = el('div', 'col' + (day === today && n > 1 ? ' is' : '')); c.dataset.day = day;
-    for (const v of list) if (v.e > day && v.s < end) c.append(block(v, day, end));
+    for (const v of Store.lanes(list.filter((x) => x.e > day && x.s < end))) c.append(block(v, day, end));
     if (day === today) { const l = el('div'); l.id = 'nowline'; l.style.top = (minuteOf(now, day) / 60) * HOUR + 'px'; c.append(l); }
     cols.push(c);
   }
   $('days').className = 'v-' + view;
   $('days').replaceChildren(...days);
   $('cols').replaceChildren(...cols);
-  if (view === 'day') drawLog(data, a, z, now);
   if (sel) mark();
+}
+// 一条横着的彩色条：长短是总时间，颜色是各件事的份额
+function mini(list, k) {
+  const o = Store.bucket(Store.weigh(list), [0, 1e15])[0], b = el('div', 'mini', ...st.activities.filter((v) => o[v.id]).map((v) => { const i = el('i', K(v.id)); i.style.flex = o[v.id] / 1000; return i; }));
+  b.style.width = k * 100 + '%'; return b;
 }
 function block(v, day, end) {
   const y0 = (minuteOf(v.s, day) / 60) * HOUR, y1 = (minuteOf(v.e, day) / 60) * HOUR, h = Math.max(2, y1 - y0 - (v.live || y1 - y0 < 4 ? 0 : 1));
-  const b = el('div', `b ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${h < 8 ? ' tiny' : ''}${v.id && v.id === lit ? ' on' : ''}`);
+  const b = el('div', `b ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${h < 8 ? ' tiny' : ''}${v.id && v.id === lit ? ' on' : ''}${only && v.id !== only && !v.ask ? ' dim' : ''}${v.of > 1 ? ' half' : ''}`);
+  // 右边留一条空，挨着已有的一段也能再拖出一段同时做的
+  b.style.left = `calc(2px + (100% - 13px) * ${v.at / v.of})`; b.style.width = `calc((100% - 13px) / ${v.of} - 1px)`;
   b.style.top = y0 + 'px'; b.style.height = h + 'px';
   Object.assign(b.dataset, { s: v.s, e: v.e, id: v.id || '', ...(v.ask ? { ask: 1 } : {}), ...(v.live ? { live: 1 } : {}) });
   if (h >= 18) {
     if (h < 22) b.classList.add('low'); if (h > 120) b.classList.add('tall');
     const nm = el('span', 'nm', v.ask ? '离开了，在做什么？' : nameOf(v.id)); nm.style.maxHeight = Math.max(1, Math.floor((h - 4) / 16)) * 16 + 'px';
-    b.append(el('div', 'x', nm, h >= 38 ? el('span', 'r num', view === 'day' ? `${clock(v.s)} – ${v.live ? '现在' : clock(v.e)}` : dur(v.e - v.s)) : null));
+    b.append(el('div', 'x', nm, h >= 38 && (view === 'day' || (v.of === 1 && $('cols').clientWidth >= 7 * 84)) ? el('span', 'r num', view === 'day' ? `${hm(v.s)} – ${v.live ? '现在' : hm(v.e)}　${long(v.e - v.s)}` : brief(v.e - v.s)) : null));
   }
   if (h >= 14 && !v.ask) {
     if (v.s >= day) b.append(el('div', 'h top'));
@@ -66,27 +80,18 @@ function block(v, day, end) {
   }
   return b;
 }
-function drawLog(data, a, z, now) {
-  const l = Store.all(data, now).filter((v) => v.e > a && v.s < z).sort((x, y) => y.s - x.s);
-  const head = el('div', 'sum', el('span', '', '这一天一共'), el('span', 'num', dur(sumOf(Store.totals(data, a, z, now)))));
-  $('log').replaceChildren(...(l.length ? [head, ...l.map((v) => {
-    const r = el('button', `log ${K(v.id)}${v.id === lit ? ' on' : ''}`, sw(v.id), el('span', 'n', nameOf(v.id)), el('span', 'r num', `${clock(v.s)} – ${v.live ? '现在' : clock(v.e)}`), el('span', 't num', dur(v.e - v.s)));
-    Object.assign(r.dataset, { id: v.id, s: v.s, e: v.e, ...(v.live ? { live: 1 } : {}) });
-    r.onclick = () => popBlock({ block: true, live: v.live, s: v.s, e: v.e, id: v.id }, r);
-    return r;
-  })] : [el('div', 'blank', '这一天没有记录。在左边的时间轴上拖出一段，可以补记。')]));
-}
-function mark() { document.querySelectorAll('.b').forEach((b) => b.classList.toggle('sel', !!sel && +b.dataset.s === sel.s && !!b.dataset.ask === !!sel.ask)); }
+function mark() { document.querySelectorAll('.b').forEach((b) => b.classList.toggle('sel', !!sel && +b.dataset.s === sel.s && (sel.ask || b.dataset.id === sel.id) && !!b.dataset.ask === !!sel.ask)); }
 
 // ———————————————— 日历：月 ————————————————
 function drawMonth() {
   const now = Date.now(), a = from(), z = to(), first = Store.weekStart(a), kids = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((w) => el('div', 'w', w));
-  for (let d = first; d < z || new Date(d).getDay() !== 1; d = addDays(d, 1)) {
-    const t = Object.entries(Store.totals(st, d, addDays(d, 1), now)).filter(([k, v]) => k !== IDLE && v >= 1000).sort((x, y) => y[1] - x[1]), sum = t.reduce((x, v) => x + v[1], 0);
-    const bar = el('div', 'bar', ...t.map(([id, v]) => { const i = el('i', K(id)); i.style.flex = v / 1000; return i; }));
-    const c = el('button', `cell${d < a || d >= z ? ' out' : ''}${d === dayStart(now) ? ' is' : ''}`, el('div', 'top', el('b', '', String(new Date(d).getDate())), el('span', 'num', sum ? dur(sum) : '')), sum ? bar : null, ...t.slice(0, 3).map(([id]) => el('p', '', sw(id), el('span', '', nameOf(id)))));
+  const days = []; for (let d = first; d < z || new Date(d).getDay() !== 1; d = addDays(d, 1)) days.push([d, cut(d, addDays(d, 1), now)]);
+  const most = Math.max(1, ...days.map(([, l]) => Store.real(l)));
+  for (const [d, l] of days) {
+    const o = Store.bucket(l, [0, 1e15])[0], t = Object.entries(o).filter(([, v]) => v >= 1000).sort((x, y) => y[1] - x[1]), sum = Store.real(l), bar = mini(l, sum / most);
+    const c = el('button', `cell${d < a || d >= z ? ' out' : ''}${d === dayStart(now) ? ' is' : ''}`, el('div', 'top', el('b', '', String(new Date(d).getDate())), el('span', 'num', sum ? brief(sum) : '')), sum ? bar : null, ...t.slice(0, 3).map(([id]) => el('p', '', sw(id), el('span', '', nameOf(id)))));
     c.onclick = () => { at = d; setView('day'); };
-    c.onpointermove = (e) => sum && tip(e.clientX, e.clientY, [el('b', '', md(d)), ...t.map(([id, v]) => tipLine(id, v))]);
+    c.onpointermove = (e) => sum && tip(e.clientX, e.clientY, [el('b', '', md(d)), ...t.map(([id, v]) => tipLine(id, v)), ...allLine(l)]);
     c.onpointerleave = () => tip();
     kids.push(c);
   }
@@ -95,60 +100,85 @@ function drawMonth() {
 
 // ———————————————— 左侧 ————————————————
 function drawNow() {
-  const now = Date.now(), c = st.current, d0 = dayStart(now), t = Store.totals(st, d0, addDays(d0, 1), now)[c.id] || 0;
+  const now = Date.now(), c = st.live[0], n = st.live.length, d0 = dayStart(now), t = c.id === IDLE ? 0 : Store.totals(st, d0, addDays(d0, 1), now)[c.id] || 0;
   $('now').className = K(c.id);
-  $('nname').textContent = nameOf(c.id);
-  $('nsub').textContent = `${clock(c.s)} 开始${t - (now - Math.max(c.s, d0)) >= 1000 ? `，今天共 ${dur(t)}` : ''}`;
+  $('nname').textContent = Store.title(st);
+  $('nsub').textContent = n > 1 ? `${hm(c.s)} 起，同时做 ${n} 件` : `${hm(c.s)} 开始${t - (now - Math.max(c.s, d0)) >= MIN ? `，今天共 ${long(t)}` : ''}`;
   $('nclock').textContent = dur(now - c.s);
   if (theme === 'code') dots($('ndots'), dur(now - c.s), $('now').clientWidth - 28, 8);
 }
 const DOTS = '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>';
-const spanName = () => { const n = Date.now(), is = n >= from() && n < to(), d = new Date(from()); return is ? { day: '今天', week: '这一周', month: '这个月', year: '今年' }[view] : { day: md(d), week: `${md(d)} – ${md(addDays(to(), -1))}`, month: `${d.getFullYear()}年${d.getMonth() + 1}月`, year: `${d.getFullYear()}年` }[view]; };
+const spanName = () => { const n = Date.now(), is = n >= from() && n < to(), d = new Date(from()); return is ? { day: '今天', week: '这一周', month: '这个月', year: '今年' }[range()] : { day: md(d), week: `${md(d)} – ${md(addDays(to(), -1))}`, month: `${d.getFullYear()}年${d.getMonth() + 1}月`, year: `${d.getFullYear()}年` }[range()]; };
+const box_rest = () => $('acts').classList.toggle('rest', on(IDLE)); // 什么都没做时，直接点就行，不用“同时做”
 function drawList() {
   if (sorted) return;
   const now = Date.now(), w = Store.totals(st, from(), to(), now);
-  $('span').textContent = spanName() + '用时';
+  $('span').textContent = view === 'stat' ? '点一件，开始做' : spanName() + '用时';
+  box_rest();
   const live = st.activities.filter((v) => !v.archived), box = $('acts');
   const key = live.map((v) => [v.id, v.name, v.color].join()).join('|');
   if (box.dataset.key !== key) { // 只有事项本身变了才重建，避免每秒打断悬停
     box.dataset.key = key;
     box.replaceChildren(...live.map((v) => {
       const m = el('button', 'm'); m.innerHTML = DOTS; m.title = '改名、换颜色、移除'; m.setAttribute('aria-label', `修改 ${v.name}`);
-      const nameBox = el('b', '', v.name); nameBox.insertAdjacentHTML('beforeend', CIRCLE);
-      const r = el('div', `act k${v.color}`, sw(v.id), el('span', 'n', nameBox), el('span', 't num'), m);
+      const nameBox = el('b', '', v.name);
+      const r = el('div', `act k${v.color}`, sw(v.id), el('span', 'n', nameBox), el('span', 't num'), ...(v.id === IDLE ? [] : [el('button', 'j')]), m);
       r.dataset.id = v.id; r.tabIndex = 0; r.setAttribute('role', 'button');
       return r;
     }));
   }
   for (const r of box.children) {
-    const id = r.dataset.id, t = r.querySelector('.t'), s = w[id] >= 1000 ? dur(w[id]) : '';
-    r.classList.toggle('is', id === st.current.id); r.classList.toggle('on', id === lit);
+    const id = r.dataset.id, t = r.querySelector('.t'), did = id !== IDLE && w[id] >= 1000, s = did && view !== 'stat' ? long(w[id]) : '', j = r.querySelector('.j'), is = on(id);
+    r.classList.toggle('is', is); r.classList.toggle('none', !did && !is); // 统计页右边已经写了时间，左边不再写一遍 r.classList.toggle('on', id === lit); r.classList.toggle('only', id === only);
+    if (j) { const x = is ? '停下' : '同时做'; if (j.textContent !== x) j.textContent = x; }
     if (t.textContent !== s) t.textContent = s;
   }
   const gone = st.activities.filter((v) => v.archived);
-  $('goneBox').hidden = !gone.length; $('old').textContent = `已移除的事（${gone.length}）`; $('gone').hidden = !showGone;
-  if ($('gone').children.length !== gone.length) $('gone').replaceChildren(...gone.map((v) => { const b = el('button', '', el('span', '', v.name), el('span', '', '放回')); b.onclick = () => api.act('restore', v.id); return b; }));
+  $('goneBox').hidden = !gone.length; $('old').textContent = `已移除的事（${gone.length}）`; const past = gone.reduce((x, v) => x + (w[v.id] || 0), 0); if (past >= 1000) $('old').append(el('span', 'num', long(past))); $('gone').hidden = !showGone;
+  if ($('gone').children.length !== gone.length) $('gone').replaceChildren(...gone.map((v) => { const b = el('button', '', el('span', '', v.name), el('span', '', '放回')); b.dataset.id = v.id; b.onclick = () => api.act('restore', v.id); return b; }));
 }
 function light(id) {
   if (id === lit) return;
   lit = id;
-  document.querySelectorAll('.b, .act, .log').forEach((b) => b.classList.toggle('on', !!id && b.dataset.id === id));
+  document.querySelectorAll('.b, .act').forEach((b) => b.classList.toggle('on', !!id && b.dataset.id === id));
 }
 
 function title() {
   const a = new Date(from()), b = new Date(addDays(to(), -1)), y = `${a.getFullYear()}年`;
-  $('title').textContent = view === 'day' ? `${y}${md(a)}　${WD[a.getDay()]}` : view === 'week' ? `${y}${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() + '日' : md(b)}` : view === 'month' ? `${y}${a.getMonth() + 1}月` : y;
+  $('title').textContent = range() === 'day' ? `${y}${md(a)}　${WD[a.getDay()]}` : range() === 'week' ? `${y}${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() + '日' : md(b)}` : range() === 'month' ? `${y}${a.getMonth() + 1}月` : y;
 }
-function draw(tick) {
+// 顶上一行：一共多久、跟上一段比、平均每天、其中同时做的
+const daysIn = (l) => { const s = new Set(); for (const [a, e] of Store.union(l)) for (let d = dayStart(a); d < e; d = addDays(d, 1)) s.add(d); return s.size; };
+function drawBrief() {
+  const now = Date.now(), a = from(), z = to(), isNow = now >= a && now < z, l = cut(a, z, now), total = Store.real(l), box = $('brief');
+  // 进行中的一周跟上一周的同一时刻比，不拿半周去比整周
+  const before = Store.real(cut(shift(range(), a, -1), isNow ? Math.min(a, shift(range(), now, -1)) : a, now)), diff = total - before;
+  const prev = { day: '前一天', week: '上一周', month: '上个月', year: '上一年' }[range()], used = view === 'day' ? 0 : daysIn(l), both = only ? 0 : Store.together(l);
+  const parts = [['all', '一共', long(total)]];
+  if (before >= 1000) parts.push(['cmp', `比${prev}${isNow ? '同一时刻' : ''}${Math.abs(diff) < MIN ? '持平' : diff > 0 ? '多' : '少'}`, Math.abs(diff) < MIN ? '' : long(Math.abs(diff))]);
+  if (used > 1) parts.push(['avg', '平均每天', long(total / used), `有记录的 ${used} 天`]);
+  if (both >= 5 * MIN) parts.push(['both', '其中同时做几件', long(both)]);
+  const key = [only, only && nameOf(only), only && act(only).color, ...parts.map((p) => p[0] + p[1] + (p[3] || ''))].join('|');
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    const chip = only && el('button', 'chip ' + K(only), sw(only), el('span', '', nameOf(only)), el('span', 'no', '看全部'));
+    if (chip) chip.onclick = () => look(null);
+    box.replaceChildren(...[chip, ...parts.map(([c, k, , more]) => el('span', c, k ? el('span', '', k) : null, el('span', 'num'), more ? el('span', '', more) : null))].filter(Boolean));
+  }
+  parts.forEach(([c, , v]) => { const x = box.querySelector(`.${c} > .num`); if (x.textContent !== v) x.textContent = v; });
+}
+function look(id) { closePop(); only = id; tip(); draw(); }
+
+function draw() {
   if (!st) return;
-  drawNow(); drawList(); title();
-  $('cal').hidden = tab !== 'cal'; $('stats').hidden = tab !== 'stats';
-  for (const [box, v] of [['tab', tab], ['mode', view]]) $(box).querySelectorAll('button').forEach((b) => { b.classList.toggle('sel', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); });
-  $('mode').querySelector('[data-v=year]').hidden = tab === 'cal';
-  if (tab === 'stats') { drawStats(tick); return; }
+  if (only && !st.activities.some((x) => x.id === only)) only = null;
+  drawNow(); drawList(); title(); drawBrief();
+  $('cal').hidden = view === 'stat'; $('stats').hidden = view !== 'stat';
+  $('mode').querySelectorAll('button').forEach((b) => { b.classList.toggle('sel', b.dataset.v === view); b.setAttribute('aria-pressed', b.dataset.v === view); });
+  if (view === 'stat') { drawStats(); return; }
   if (busy) return;
   const mo = view === 'month';
-  $('month').hidden = !mo; $('days').hidden = view !== 'week'; $('split').hidden = $('zoom').hidden = mo; $('log').hidden = view !== 'day';
+  $('month').hidden = !mo; $('days').hidden = view !== 'week'; $('split').hidden = $('zoom').hidden = mo;
   if (mo) drawMonth(); else { drawGrid(); $('days').style.paddingRight = $('scroll').offsetWidth - $('scroll').clientWidth + 'px'; }
 }
 
@@ -177,14 +207,15 @@ function popAct(id, anchor) {
   if (id !== IDLE) {
     const colors = el('div', 'colors', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const b = el('button', `k${n}${n === a.color ? ' is' : ''}`); b.setAttribute('aria-label', `颜色 ${n}`); b.onclick = () => { api.act('recolor', id, n); colors.querySelectorAll('button').forEach((x) => x.classList.toggle('is', x === b)); }; return b; }));
     const rm = el('button', 'o plain', '从列表移除，记录保留'); rm.onclick = () => { i.onblur = null; closePop(); api.act('archive', id); };
-    kids.push(colors, el('hr'), rm);
+    const see = el('button', 'o plain', only === id ? '看全部' : '只看这件事的记录'); see.onclick = () => { save(); i.onblur = null; look(only === id ? null : id); };
+    kids.push(colors, el('hr'), see, rm);
   }
   $('pop').replaceChildren(...kids); place(anchor); i.focus(); i.select();
 }
 
 $('acts').addEventListener('pointerdown', (e) => {
   const r = e.target.closest('.act');
-  if (e.button || !r || e.target.closest('.m')) return;
+  if (e.button || !r || e.target.closest('.m, .j')) return;
   const id = r.dataset.id, y0 = e.clientY, all = [...$('acts').children], i0 = all.indexOf(r), box = all.map((x) => x.getBoundingClientRect()), last = all.length - 2;
   let on = false, to = i0;
   const move = (ev) => {
@@ -205,12 +236,12 @@ $('acts').addEventListener('pointerdown', (e) => {
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
-$('acts').addEventListener('click', (e) => { const m = e.target.closest('.m'); if (m) popAct(m.closest('.act').dataset.id, m); });
+$('acts').addEventListener('click', (e) => { const j = e.target.closest('.j'); if (j) return api.act('toggle', j.closest('.act').dataset.id); const m = e.target.closest('.m'); if (m) popAct(m.closest('.act').dataset.id, m); });
 $('acts').addEventListener('contextmenu', (e) => { const r = e.target.closest('.act'); if (r) { e.preventDefault(); popAct(r.dataset.id, r); } });
 $('acts').addEventListener('keydown', (e) => { const r = e.target.closest('.act'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); api.act('switchTo', r.dataset.id); } });
 addEventListener('pointerover', (e) => {
   if (busy || sorted || sel) return;
-  const x = e.target.closest && e.target.closest('.b, .act, .log'); light(x ? x.dataset.id : null);
+  const x = e.target.closest && e.target.closest('.b, .act'); light(x ? x.dataset.id : null);
 });
 $('cols').addEventListener('pointermove', (e) => {
   const b = e.target.closest('.b');
@@ -236,18 +267,20 @@ function popBlock(o, anchor) {
     if (s === Math.floor(o.s / 1000) * 1000 && (o.live || e === Math.floor(o.e / 1000) * 1000)) return show();
     const s2 = s != null && Math.floor(o.s / 1000) * 1000 === s ? o.s : s, e2 = e != null && Math.floor(o.e / 1000) * 1000 === e ? o.e : e;
     if (s2 == null || e2 == null || e2 - s2 < 1000 || e2 > Date.now()) { inp.classList.add('bad'); return; }
-    if (o.block) { if (!(await api.act('retime', o.s, s2, e2))) { inp.classList.add('bad'); return; } }
+    if (o.block) { if (!(await api.act('retime', o.id, o.s, s2, e2))) { inp.classList.add('bad'); return; } }
     o.s = s2; if (!o.live) o.e = e2; show();
     if (o.block && sel === o) { drawGrid(); mark(); }
   };
   for (const i of [A, B]) { i.onfocus = () => i.select(); i.onchange = () => apply(i); i.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { i.onchange = null; closePop(); } }; }
   show();
-  const kids = [el('div', 'when', A, '–', B, len), ...st.activities.filter((v) => !v.archived || v.id === o.id).map((v) => {
+  const kids = [el('div', 'when', A, '–', B, len), ...st.activities.filter((v) => (!v.archived && (v.id !== IDLE || o.ask)) || v.id === o.id).map((v) => {
     const b = el('button', `o k${v.color}${v.id === o.id ? ' is' : ''}`, sw(v.id), v.name);
-    b.onclick = () => { closePop(); if (!o.block) api.act('paint', o.s, o.e, v.id); else if (v.id !== o.id) api.act('reassign', o.s, v.id); };
-    return b;
+    b.onclick = () => { closePop(); if (!o.block) api.act('paint', o.s, o.e, v.id); else if (v.id !== o.id) api.act('reassign', o.id, o.s, v.id); };
+    if (!o.block || v.id === o.id) return b;
+    const j = el('button', 'j', '同时做'); j.title = '那段时间两件一起做，都记上'; j.onclick = () => { closePop(); api.act('reassign', o.id, o.s, v.id, true); };
+    return el('div', 'pair', b, j);
   })];
-  if (o.block) { const c = el('button', 'o plain', '清除这段记录'); c.onclick = () => { closePop(); api.act('paint', o.s, o.live ? Date.now() : o.e, null); }; kids.push(el('hr'), c); }
+  if (o.block) { const c = el('button', 'o plain', '清除这段记录'); c.onclick = () => { closePop(); api.act('erase', o.id, o.s); }; kids.push(el('hr'), c); }
   p.replaceChildren(...kids); place(anchor);
 }
 function place(anchor) {
@@ -260,7 +293,7 @@ function closePop() { if ($('pop').hidden) return; const f = document.activeElem
 
 const snapTo = (day, y, now) => {
   const m = (y / HOUR) * 60, grid = HOUR >= 180 ? 1 : 5, near = [];
-  for (const v of Store.all(st, now)) for (const t of [v.s, v.e]) if (t > day && t < addDays(day, 1)) near.push(t);
+  for (const v of Store.all(st, now)) if (v.id !== IDLE) for (const t of [v.s, v.e]) if (t > day && t < addDays(day, 1)) near.push(t);
   const hit = near.find((t) => Math.abs(minuteOf(t, day) - m) * HOUR / 60 < 5); // 靠近已有的边就对齐过去，精确到秒，不留缝
   return hit ?? timeAt(day, Math.max(0, Math.min(1440, Math.round(m / grid) * grid)));
 };
@@ -272,17 +305,17 @@ $('cols').addEventListener('pointerdown', (e) => {
   const day = +col.dataset.day, now = Date.now(), y = (ev) => ev.clientY - $('cols').getBoundingClientRect().top;
   let move = null, up;
   if (b && h) { // 拖边缘
-    const s = +b.dataset.s, end = +b.dataset.e, isTop = h.classList.contains('top'), y0 = e.clientY; let r = null, on = false;
+    const id = b.dataset.id, s = +b.dataset.s, end = +b.dataset.e, isTop = h.classList.contains('top'), y0 = e.clientY; let r = null, on = false;
     const copy = JSON.stringify({ ...st, sessions: st.sessions.filter((v) => v.e > from() - DAY && v.s < to() + DAY) });
     move = (ev) => {
       if (!on && Math.abs(ev.clientY - y0) < 3) return;
       on = busy = true; document.body.classList.add('sizing');
       const t = Math.min(now, snapTo(day, y(ev), now));
       r = isTop ? [Math.min(t, end - 1000), end] : [s, Math.max(t, s + 1000)];
-      const c = new Store(JSON.parse(copy), now); c.retime(s, r[0], r[1], now); drawGrid(c.d);
+      const c = new Store(JSON.parse(copy), now); c.retime(id, s, r[0], r[1], now); drawGrid(c.d);
       tip(ev.clientX, ev.clientY, [el('div', 'num', `${clock(r[0])} – ${b.dataset.live ? '现在' : clock(r[1])}　${dur(r[1] - r[0])}`)]);
     };
-    up = () => { busy = false; tip(); document.body.classList.remove('sizing'); if (on && r) api.act('retime', s, ...r); else draw(); };
+    up = () => { busy = false; tip(); document.body.classList.remove('sizing'); if (on && r) api.act('retime', id, s, ...r); else draw(); };
   } else if (b) {
     const d = b.dataset;
     up = () => popBlock(d.ask ? { ask: true, s: +d.s, e: +d.e } : { block: true, live: !!d.live, s: +d.s, e: +d.e, id: d.id }, b);
@@ -307,14 +340,17 @@ addEventListener('pointerdown', (e) => { if (!$('pop').hidden && !e.target.close
 addEventListener('resize', () => { pixelSize(); closePop(); draw(); });
 
 // ———————————————— 翻页、缩放 ————————————————
-function go(n) { closePop(); at = n === 0 ? Date.now() : shift(view, from(), n); draw(); if (n === 0) toNow(); }
-function setView(v) { const was = view; closePop(); view = v; tip(); keep(); draw(); if (was === 'month') toNow(); }
-function setTab(v) { closePop(); tab = v; if (v === 'cal' && view === 'year') view = 'month'; tip(); keep(); draw(); }
-function toNow() { $('scroll').scrollTop = Math.max(0, (minuteOf(Date.now(), dayStart(Date.now())) / 60) * HOUR - $('scroll').clientHeight * 0.6); }
+function go(n) { closePop(); at = n === 0 ? Date.now() : shift(range(), from(), n); draw(); if (n === 0) toNow(); }
+function setView(v) { const was = view; if (v === was) return draw(); closePop(); view = v; if (scale[v]) { HOUR = scale[v]; hours(); } tip(); keep(); draw(); if (scale[v]) toNow(); }
+// 看得到今天就停在现在；看以前的某一天，停在那天第一段
+function toNow() {
+  const now = Date.now(), first = view === 'day' && (now < from() || now >= to()) && cut(from(), to(), now).sort((a, b) => a.s - b.s)[0], h = $('scroll').clientHeight;
+  $('scroll').scrollTop = Math.max(0, first ? (minuteOf(first.s, from()) / 60) * HOUR - 24 : (minuteOf(now, dayStart(now)) / 60) * HOUR - h * 0.6);
+}
 function zoom(k, y) {
   const box = $('scroll'), r = box.getBoundingClientRect(), off = y == null ? box.clientHeight / 2 : y - r.top, was = HOUR, pos = (box.scrollTop + off - 10) / was;
   HOUR = Math.max(28, Math.min(1200, HOUR * k)); if (Math.abs(HOUR - was) < 0.01) return;
-  hours(); draw(); box.scrollTop = pos * HOUR + 10 - off; keep();
+  scale[view] = HOUR; hours(); draw(); box.scrollTop = pos * HOUR + 10 - off; keep();
 }
 function hours() {
   $('grid').style.setProperty('--hour', HOUR + 'px');
@@ -324,7 +360,6 @@ function hours() {
 }
 $('prev').onclick = () => go(-1); $('next').onclick = () => go(1); $('today').onclick = () => go(0);
 $('mode').onclick = (e) => e.target.dataset.v && setView(e.target.dataset.v);
-$('tab').onclick = (e) => e.target.dataset.v && setTab(e.target.dataset.v);
 $('zoom').onclick = (e) => { const b = e.target.closest('button'); if (b) zoom(b.dataset.z > 0 ? 1.6 : 1 / 1.6); };
 $('scroll').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!busy) zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) / 180), e.clientY); } }, { passive: false });
 for (const id of ['scroll', 'stats']) $(id).addEventListener('scroll', () => tip(), { passive: true });
@@ -333,7 +368,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); closePop(); api.act('undo'); }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Escape') closePop();
+  if (e.key === 'Escape') { if ($('pop').hidden && only) look(null); else closePop(); }
   if (e.key === 'ArrowLeft') go(-1);
   if (e.key === 'ArrowRight') go(1);
 });
@@ -353,22 +388,20 @@ function pixelSize() {
 }
 document.fonts.addEventListener('loadingdone', () => draw());
 let first = true;
-api.on('state', (v) => { if (first) setTimeout(() => invoke('show_main'), 30); st = v; setTheme(v.theme); if (first) { first = false; if (tab === 'cal' && view === 'year') view = 'week'; hours(); draw(); toNow(); } else draw(); });
-api.on('view', (v) => { if (v === 'add') $('add').click(); else setTab(v); });
+api.on('state', (v) => { if (first) setTimeout(() => invoke('show_main'), 30); st = v; setTheme(v.theme); if (first) { first = false; hours(); draw(); toNow(); } else draw(); });
+api.on('view', (v) => { if (v === 'add') $('add').click(); });
 // 每秒走一次：正在做的那块、列表里的时间、日历上正在长的那一段
+let drawn = Date.now(); // 年、月不用每秒重画，一分钟一次
 setInterval(() => {
   if (!st || document.hidden) return;
-  drawNow(); drawList();
-  if (tab === 'stats') return drawStats(true);
-  if (busy || view === 'month' || Date.now() < from() || Date.now() >= to()) return;
+  drawNow(); drawList(); drawBrief();
+  if (view === 'stat' || view === 'month') { if (!busy && Date.now() - drawn > MIN) { drawn = Date.now(); draw(); } return; }
+  if (busy || Date.now() < from() || Date.now() >= to()) return;
   const now = Date.now(), day = dayStart(now), y = (minuteOf(now, day) / 60) * HOUR, l = $('nowline');
   if (!l || +l.parentNode.dataset.day !== day) return draw();
   l.style.top = y + 'px';
-  const b = l.parentNode.querySelector('.b.live');
-  if (b) { const top = parseFloat(b.style.top); if (y - top >= 18 !== !!b.querySelector('.x')) return draw(); b.style.height = Math.max(2, y - top) + 'px'; const r = b.querySelector('.r'); if (r && view === 'week') r.textContent = dur(now - b.dataset.s); }
-  if (view === 'day') { const s = document.querySelector('#log .sum .num'); if (s) s.textContent = dur(sumOf(Store.totals(st, day, addDays(day, 1), now))); }
-  const lg = document.querySelector('.log[data-live] .t'); if (lg) lg.textContent = dur(now - st.current.s);
-  const h = [...$('days').children].find((x) => +x.dataset.day === day); if (h) h.lastChild.textContent = dur(sumOf(Store.totals(st, day, addDays(day, 1), now)));
+  for (const b of l.parentNode.querySelectorAll('.b.live')) { const top = parseFloat(b.style.top); if (y - top >= 18 !== !!b.querySelector('.x')) return draw(); b.style.height = Math.max(2, y - top) + 'px'; const r = b.querySelector('.r'); if (r && view === 'week') r.textContent = brief(now - b.dataset.s); if (r && view === 'day') r.textContent = `${hm(+b.dataset.s)} – 现在　${long(now - b.dataset.s)}`; }
+  const h = [...$('days').children].find((x) => +x.dataset.day === day); if (h) h.querySelector('.num').textContent = brief(Store.real(cut(day, addDays(day, 1), now)));
 }, 1000);
 
 // 都准备好了，向 host.js 要数据；画好第一屏再让窗口露面

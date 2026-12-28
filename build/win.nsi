@@ -29,7 +29,7 @@ Section
   CreateShortcut "$DESKTOP\在做.lnk" "$INSTDIR\Zaizuo.exe"
   WriteRegStr HKCU "${UK}" "DisplayName" "在做"
   WriteRegStr HKCU "${UK}" "DisplayIcon" "$INSTDIR\Zaizuo.exe"
-  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.4.0"
+  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.5.0"
   WriteRegStr HKCU "${UK}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   ; 界面用系统自带的 WebView2。Win11 和更新过的 Win10 都有，没有才下载
   ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WV}" "pv"
