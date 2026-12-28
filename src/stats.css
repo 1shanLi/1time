@@ -1,0 +1,80 @@
+#stats { overflow-y: auto; padding: 8px 32px 48px; display: block; }
+#stats > * { max-width: 980px; }
+.lead { display: flex; align-items: flex-end; gap: 40px; flex-wrap: wrap; padding-bottom: 26px; }
+.lead .main { flex: 1 0 auto; }
+.lead .what { color: var(--mid); display: flex; gap: 8px; align-items: center; height: 26px; }
+.lead .what button { height: 24px; padding: 0 9px; border-radius: var(--r); background: var(--hover); color: var(--ink); }
+.lead .big { font-size: 60px; line-height: 64px; letter-spacing: 0; }
+.lead .cmp { color: var(--mid); margin-top: 2px; min-height: 18px; }
+.lead dl { display: grid; grid-template-columns: repeat(4, auto); gap: 0 34px; }
+.lead dt { color: var(--soft); font-size: var(--s); }
+.lead dd { margin: 0; font-size: 21px; line-height: 28px; }
+.lead dd small { display: block; font-size: var(--s); line-height: 17px; color: var(--soft); font-family: inherit; max-width: 124px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lead dd.num small { font-family: var(--font); font-weight: 400; }
+#stats h2 { font-size: var(--n); font-weight: 600; margin-bottom: 14px; }
+.part { border-top: 1px solid var(--rule); padding: 22px 0 30px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.two .rank td:first-child { width: 58%; }
+
+/* 柱子 */
+.plot { position: relative; display: flex; margin-left: 44px; }
+.plot .line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); pointer-events: none; }
+.plot .line.zero { border-color: var(--soft); }
+.plot .line span { position: absolute; right: 100%; margin-right: 8px; top: 0; transform: translateY(-50%); color: var(--soft); font-size: var(--m); white-space: nowrap; }
+.plot .avg { border-top: 1.5px dashed var(--mid); z-index: 2; }
+.key .dash { width: 18px; border-top: 1.5px dashed var(--mid); }
+.colm { flex: 1; min-width: 0; height: 100%; position: relative; display: flex; justify-content: center; }
+.colm:hover { background: var(--hover); }
+.colm .stack { width: min(24px, 68%); height: 100%; display: flex; flex-direction: column-reverse; position: relative; }
+.colm .stack i { background: var(--c); border-top: 2px solid var(--paper); background-clip: padding-box; min-height: 0; flex: none; }
+.colm .stack i:last-child { border-radius: 4px 4px 0 0; border-top: 0; }
+.colm:hover .stack i { border-top-color: transparent; }
+.colm .stack.ink i { background: var(--mid); }
+.xs { display: flex; margin: 7px 0 0 44px; color: var(--soft); font-size: var(--s); }
+.xs span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+.xs span.is { color: var(--ink); font-weight: 600; }
+
+/* 占比与排行 */
+.share { display: grid; grid-template-columns: 208px 1fr; gap: 44px; align-items: start; }
+.ring { position: relative; }
+.ring svg { display: block; width: 208px; height: 208px; }
+.ring path { fill: var(--c); transition: opacity .12s; }
+.ring .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; padding: 0 44px; }
+.ring .mid .num { font-size: 28px; line-height: 32px; }
+.ring .mid span:last-child { font-size: var(--s); line-height: 16px; color: var(--mid); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rank { width: 100%; border-collapse: collapse; }
+.rank th { font-weight: 400; font-size: var(--s); color: var(--soft); text-align: right; padding: 0 0 6px 14px; white-space: nowrap; }
+.rank th:first-child { text-align: left; padding-left: 8px; }
+.rank td { padding: 0 0 0 14px; height: 34px; text-align: right; font-size: var(--n); white-space: nowrap; }
+.rank td:first-child { padding-left: 8px; border-radius: var(--r) 0 0 6px; text-align: left; font-size: var(--m); width: 46%; max-width: 0; }
+.rank td:last-child { padding-right: 8px; border-radius: 0 6px 6px 0; }
+.rank th:last-child { padding-right: 8px; }
+.rank .nm { display: flex; gap: 9px; align-items: center; } .rank .nm span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.rank .bar { height: 4px; border-radius: 0 2px 2px 0; background: var(--c); margin: 3px 0 0 19px; min-width: 2px; }
+.rank tr { outline: none; }
+.rank tbody tr:hover td, .rank tbody tr.on td, .rank tbody tr:focus-visible td { background: color-mix(in srgb, var(--c) 13%, transparent); }
+.rank .dim { color: var(--soft); }
+
+/* 每天的作息 */
+.ribbons { display: grid; grid-template-columns: 62px 1fr 74px; row-gap: 5px; align-items: center; }
+.ribbons .d { color: var(--mid); font-size: var(--s); } .ribbons .d.is { color: var(--ink); font-weight: 600; }
+.ribbons .t { text-align: right; font-size: var(--n); color: var(--mid); }
+.rib { position: relative; height: 22px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.month .rib { height: 13px; border-radius: 3px; } .month.ribbons { row-gap: 3px; }
+.rib i { position: absolute; top: 0; bottom: 0; background: var(--c); min-width: 1px; border-right: 1px solid var(--paper); background-clip: padding-box; }
+.rib i.k0 { opacity: .3; }
+.scale { position: relative; height: 16px; font-size: var(--m); color: var(--soft); }
+.scale span { position: absolute; transform: translateX(-50%); } .scale span:first-child { transform: none; } .scale span:last-child { transform: translateX(-100%); }
+
+/* 一年里的每一天 */
+.year { display: grid; grid-template-rows: 18px repeat(7, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.year .m { font-size: var(--s); color: var(--soft); white-space: nowrap; grid-row: 1; }
+.year .m { width: 0; }
+.year .c { aspect-ratio: 1; border-radius: 2.5px; background: var(--hover); }
+.year .c[data-v]:hover { outline: 1.5px solid var(--ink); }
+.year .c.l1 { background: color-mix(in srgb, var(--c) 28%, var(--paper)); } .year .c.l2 { background: color-mix(in srgb, var(--c) 52%, var(--paper)); }
+.year .c.l3 { background: color-mix(in srgb, var(--c) 78%, var(--paper)); } .year .c.l4 { background: var(--d); }
+.key { display: flex; gap: 14px 18px; flex-wrap: wrap; margin-top: 14px; font-size: var(--s); color: var(--mid); }
+.key span.o { display: flex; gap: 6px; align-items: center; } .key .sw { width: 8px; height: 8px; border-radius: 2px; }
+.key.lv { gap: 4px; align-items: center; justify-content: flex-end; } .key.lv i { width: 11px; height: 11px; border-radius: 2.5px; }
+@media (max-width: 1080px) { .two { gap: 28px; } .lead dl { gap: 0 24px; } .share { grid-template-columns: 180px 1fr; gap: 28px; } .ring svg { width: 180px; height: 180px; } .rank .opt { display: none; } }

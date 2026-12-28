@@ -1,0 +1,33 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>在做</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="main.css"><link rel="stylesheet" href="stats.css"><link rel="stylesheet" href="skins.css">
+<aside>
+  <div id="now"><div id="nname"></div><div id="nsub"></div><div id="nclock" class="num"></div><canvas id="ndots"></canvas></div>
+  <div class="cap"><span id="span"></span></div>
+  <div id="acts"></div>
+  <button id="add"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>加一件事</button>
+  <div id="goneBox" hidden><button id="old"></button><div id="gone" hidden></div></div>
+  <div id="themes" role="group" aria-label="风格"></div>
+</aside>
+<main>
+  <header>
+    <div class="seg big" id="tab" role="group" aria-label="页面"><button data-v="cal">日历</button><button data-v="stats">统计</button></div>
+    <h1 id="title"></h1>
+    <button class="ic" id="prev" title="往前（←）" aria-label="往前"><svg class="i" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+    <button id="today">今天</button>
+    <button class="ic" id="next" title="往后（→）" aria-label="往后"><svg class="i" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+    <div class="seg" id="mode" role="group" aria-label="时间范围"><button data-v="day">日</button><button data-v="week">周</button><button data-v="month">月</button><button data-v="year">年</button></div>
+  </header>
+  <section id="cal">
+    <div id="days"></div>
+    <div id="split">
+      <div id="scroll"><div id="grid"><div id="hours"></div><div id="cols"></div></div></div>
+      <div id="log"></div>
+    </div>
+    <div id="month" hidden></div>
+    <div id="zoom"><button class="ic" data-z="-1" title="缩小时间刻度" aria-label="缩小"><svg class="i" viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button><button class="ic" data-z="1" title="放大时间刻度（按住 Ctrl 或 ⌘ 滚动也可以）" aria-label="放大"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button></div>
+  </section>
+  <section id="stats" hidden></section>
+</main>
+<div id="pop" hidden></div><div id="tip" hidden></div>
+<script src="store.js"></script><script src="themes.js"></script><script src="calendar.js"></script><script src="stats.js"></script></html>

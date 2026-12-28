@@ -1,0 +1,65 @@
+@font-face { font-family: Mono; font-weight: 400; src: url(fonts/mono-400.woff2); }
+@font-face { font-family: Mono; font-weight: 700; src: url(fonts/mono-700.woff2); }
+@font-face { font-family: Pixel; src: url(fonts/pixel-cjk.woff2); }
+@font-face { font-family: Pixel; src: url(fonts/pixel-latin.woff2); unicode-range: U+0-FF; }
+@font-face { font-family: Kai; src: url(fonts/wenkai-cjk.woff2); }
+@font-face { font-family: Kai; src: url(fonts/wenkai-latin.woff2); unicode-range: U+0-FF, U+D7; }
+
+/* 每种风格只换这里的颜色、字体和圆角。事项的颜色由程序分配，跟内容无关 */
+:root {
+  --sys: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font: var(--sys); --num: var(--font); --fs: 13px; --s: 12px; --m: 13px; --n: 14px; --l: 16px; --r: 6px; --rb: 10px;
+  --deep: 1; font: var(--fs)/1.4 var(--font);
+}
+:root[data-theme=apple] {
+  color-scheme: light dark; --num: var(--sys); --r: 9px; --rb: 18px;
+  --paper: #fff; --side: #eef3f9; --ink: #16202e; --mid: #3f4d60; --soft: #5f6c7e; --rule: #dfe5ed; --hover: rgba(22,32,46,.06); --edge: rgba(22,32,46,.14); --accent: #0b63d6;
+  --tint: 22%; --tint2: 44%; --idle: #8d97a6; --idle-deep: #586476;
+  --c1: #2f7de1; --c2: #e8792b; --c3: #12a07c; --c4: #d79a00; --c5: #dd4f86; --c6: #4e9a34; --c7: #7d62d9; --c8: #d8483c;
+  --d1: #1d5fb4; --d2: #a34c0c; --d3: #0d7f62; --d4: #7d5a00; --d5: #b42c64; --d6: #37761f; --d7: #5f45bb; --d8: #b3291e;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme=apple] { --paper: #24262b; --side: #1c1e22; --ink: #eef0f4; --mid: #b9bfca; --soft: #9299a6; --rule: #383b42; --hover: rgba(255,255,255,.08); --edge: rgba(255,255,255,.16); --accent: #6aa9ff; --tint: 34%; --tint2: 56%; }
+}
+:root[data-theme=code] {
+  color-scheme: dark; --font: Mono, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", monospace; --s: 12px; --m: 12.5px; --n: 13px; --l: 15px; --r: 0px; --rb: 0px;
+  --paper: #171a23; --side: #1b1f2a; --ink: #d5d9e4; --mid: #aab1c4; --soft: #8b93a8; --rule: #343a4b; --hover: #2b3040; --edge: #434a5e; --accent: #5bc8ae;
+  --tint: 26%; --tint2: 46%; --idle: #8b93a8; --idle-deep: #4b5265;
+  --c1: #7aa7ea; --c2: #e39a62; --c3: #5bc8ae; --c4: #e2c069; --c5: #e08aa6; --c6: #86c07f; --c7: #b49cf0; --c8: #e27d6c;
+  --d1: #7aa7ea; --d2: #e39a62; --d3: #5bc8ae; --d4: #e2c069; --d5: #e08aa6; --d6: #86c07f; --d7: #b49cf0; --d8: #e27d6c;
+}
+:root[data-theme=pixel] {
+  color-scheme: dark; --font: Pixel, var(--sys); --fs: 12px; --n: var(--m); --l: 24px; --r: 0px; --rb: 0px;
+  --paper: #241b3f; --side: #2a1f49; --ink: #fff4dc; --mid: #d6c6ec; --soft: #b3a2d0; --rule: #43366a; --hover: #3a2d5c; --edge: #8f93ad; --accent: #f0c24b;
+  --tint: 34%; --tint2: 56%; --idle: #8f86b0; --idle-deep: #4b3a66;
+  --c1: #5b8fd9; --c2: #e8894a; --c3: #3fb89a; --c4: #f0c24b; --c5: #e0708f; --c6: #7fb356; --c7: #a884e0; --c8: #d9574a;
+  --d1: #2f5ea6; --d2: #a3531c; --d3: #1f7f68; --d4: #8a6508; --d5: #ab3d5e; --d6: #4c7a2a; --d7: #6d4bac; --d8: #a83227;
+}
+:root[data-theme=paper] {
+  color-scheme: light; --font: Kai, "Kaiti SC", KaiTi, serif; --fs: 15.500px; --s: 14px; --m: 15.500px; --n: 16px; --l: 21px; --r: 0px; --rb: 0px;
+  --paper: #fbfdfa; --side: #f1f5f0; --ink: #2c3036; --mid: #4c565e; --soft: #626b73; --rule: #b9d6c2; --hover: rgba(63,122,85,.09); --edge: rgba(45,70,60,.22); --accent: #b8352c;
+  --tint: 26%; --tint2: 48%; --idle: #93a39a; --idle-deep: #5d6b64;
+  --c1: #3f78b8; --c2: #e07f35; --c3: #1f9f86; --c4: #d9a51e; --c5: #d2577f; --c6: #5b9443; --c7: #8a67c9; --c8: #c23f33;
+  --d1: #2b5c93; --d2: #9c4d10; --d3: #146d5b; --d4: #7c5b04; --d5: #a03358; --d6: #3c6b28; --d7: #63439f; --d8: #962a20;
+}
+.k0 { --c: var(--idle); --d: var(--idle-deep); }
+.k1 { --c: var(--c1); --d: var(--d1); } .k2 { --c: var(--c2); --d: var(--d2); } .k3 { --c: var(--c3); --d: var(--d3); } .k4 { --c: var(--c4); --d: var(--d4); }
+.k5 { --c: var(--c5); --d: var(--d5); } .k6 { --c: var(--c6); --d: var(--d6); } .k7 { --c: var(--c7); --d: var(--d7); } .k8 { --c: var(--c8); --d: var(--d8); }
+* { box-sizing: border-box; margin: 0; }
+body { color: var(--ink); -webkit-user-select: none; user-select: none; cursor: default; overflow: hidden; -webkit-font-smoothing: antialiased; }
+[data-theme=pixel] body { -webkit-font-smoothing: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; }
+.num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+.sw { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.sw.k0 { background: none; box-shadow: inset 0 0 0 1.5px var(--c); }
+[data-theme=code] .sw { border-radius: 0; width: 8px; }
+[data-theme=pixel] .sw { border-radius: 0; width: 12px; height: 14px; background: linear-gradient(90deg, var(--c) 4px, #17102a 4px 6px, var(--c) 6px); box-shadow: 0 0 0 2px #17102a; }
+[data-theme=pixel] .sw.k0 { background: #17102a; }
+[data-theme=paper] .sw { border-radius: 0; width: 18px; height: 12px; -webkit-mask: url(art/hatch.png) 0 0/96px; mask: url(art/hatch.png) 0 0/96px; }
+[data-theme=paper] .sw.k0 { -webkit-mask: none; mask: none; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
+[data-theme=pixel] svg.i, [data-theme=code] svg.i { stroke-linecap: butt; stroke-linejoin: miter; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* 红圈：沿着一圈画出来 */
+@property --turn { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+@keyframes ring { from { --turn: 0deg; -webkit-mask: conic-gradient(from 10deg, transparent calc(360deg - var(--turn)), #000 0); mask: conic-gradient(from 10deg, transparent calc(360deg - var(--turn)), #000 0); } to { --turn: 360deg; -webkit-mask: conic-gradient(from 10deg, transparent calc(360deg - var(--turn)), #000 0); mask: conic-gradient(from 10deg, transparent calc(360deg - var(--turn)), #000 0); } }

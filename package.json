@@ -1,0 +1,19 @@
+{
+  "name": "zaizuo",
+  "version": "0.3.1",
+  "description": "常驻桌面角落，记录你正在做哪件事",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "node build.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  },
+  "productName": "在做"
+}

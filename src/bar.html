@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN" data-theme="apple"><meta charset="utf-8"><title>在做</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<link rel="stylesheet" href="base.css"><link rel="stylesheet" href="bar.css">
+<div id="card">
+  <div id="body">
+    <div id="tools">
+      <div id="today"><span id="tl">今天</span><span class="num" id="sum"></span></div>
+      <button data-go="undo" hidden>撤销</button>
+      <button data-go="style">风格</button>
+      <button data-go="add" title="加一件事"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg></button>
+      <button data-go="stats">统计</button>
+      <button data-go="cal">日历</button>
+    </div>
+    <div id="picks" hidden></div>
+    <div id="band"></div>
+    <div id="rows"><i id="cable"></i><i id="car"></i></div>
+  </div>
+  <div id="now"><i id="art"></i><span id="name"></span><span id="sub"></span><span id="clock" class="num"></span><canvas id="big"></canvas></div>
+</div>
+<span id="measure"></span>
+<script src="store.js"></script><script src="themes.js"></script><script src="bar.js"></script></html>
