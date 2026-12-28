@@ -1,6 +1,7 @@
 // 数据的唯一主人：读档、存档、执行操作、把最新状态发给两个窗口。跟着小条窗口一直开着。
 let store, saveTimer = 0, saving = Promise.resolve(), wantView = null, mainReady = false;
 const BG = { code: [23, 26, 35], pixel: [36, 27, 63], paper: [251, 253, 250] };
+const TONE = { code: 'dark', pixel: 'dark', paper: 'light', apple: 'auto' }; // 标题栏的深浅
 const prefs = () => (store.d.prefs ||= { side: 'right', dx: 10, vside: 'bottom', dy: 10 });
 const themeNow = () => (THEMES[prefs().theme] ? prefs().theme : 'apple');
 const place = () => { const p = prefs(); return { side: p.side || 'right', dx: p.dx ?? 10, vside: p.vside || 'bottom', dy: p.dy ?? 10, display: p.display ?? null }; };
@@ -25,7 +26,7 @@ const ACTIONS = {
   restore: (now, id) => store.restore(id),
   reorder: (now, ids) => store.reorder(ids),
   undo: () => store.undo(),
-  theme: (now, t) => { if (!THEMES[t]) return false; prefs().theme = t; return true; },
+  theme: (now, t) => { if (!THEMES[t]) return false; prefs().theme = t; invoke('main_tone', { title: TONE[t] }); return true; },
 };
 function run(name, args) {
   if (!Object.hasOwn(ACTIONS, name)) return false;
@@ -38,7 +39,7 @@ function tick() { if (store.beat(Date.now())) push(); saveNow(); }
 async function openMain(view) {
   view = ['cal', 'stats', 'add'].includes(view) ? view : null;
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const made = await invoke('open_main', { bounds: prefs().win || null, dark, bg: BG[themeNow()] || (dark ? [36, 38, 43] : [255, 255, 255]) });
+  const made = await invoke('open_main', { bounds: prefs().win || null, title: TONE[themeNow()], bg: BG[themeNow()] || (dark ? [36, 38, 43] : [255, 255, 255]) });
   if (made) wantView = view; else if (view) emit('view', view);
 }
 api.act = async (name, ...args) => run(name, args);

@@ -44,3 +44,14 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis >/dev/null && makensis -V2 build/win.nsi && ls -la dist
       - uses: actions/upload-artifact@v4
         with: { name: win-setup, path: dist/Zaizuo-Windows-Setup.exe }
+  old-path:
+    strategy: { matrix: { os: [macos-latest, windows-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 10edd79e22f1ecbbca21d1ca28526a4a5caf35cf }
+      - shell: bash
+        run: |
+          npm ci --no-audit --no-fund >/dev/null 2>&1
+          if [ "$RUNNER_OS" = macOS ]; then TARGET=darwin-arm64 node build.js; (dist/Zaizuo-darwin-arm64/Zaizuo.app/Contents/MacOS/Zaizuo >/dev/null 2>&1 &); sleep 12; ls -laR "$HOME/Library/Application Support" 2>/dev/null | grep -B8 -A3 "data.json"; ps -axo rss,%cpu,comm | grep -i zaizuo | grep -v grep; pkill Zaizuo
+          else TARGET=win32-x64 node build.js; (dist/Zaizuo-win32-x64/Zaizuo.exe >/dev/null 2>&1 &); sleep 15; find "$APPDATA" "$LOCALAPPDATA" -maxdepth 3 -name "data.json" 2>/dev/null; powershell -Command "Get-Process Zaizuo | Select Id,@{n='MB';e={[int](\$_.WorkingSet64/1MB)}},@{n='P';e={[int](\$_.PrivateMemorySize64/1MB)}}"; taskkill //F //IM Zaizuo.exe; fi

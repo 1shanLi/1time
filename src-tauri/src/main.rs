@@ -33,12 +33,15 @@ fn save(app: AppHandle, text: String) -> Result<(), String> {
 // ———————————————— 日历窗口 ————————————————
 #[derive(Deserialize, Serialize, Clone)]
 struct Bounds { x: f64, y: f64, width: f64, height: f64 }
+fn tone(t: &str) -> Option<tauri::Theme> { match t { "dark" => Some(tauri::Theme::Dark), "light" => Some(tauri::Theme::Light), _ => None } }
 #[tauri::command]
-async fn open_main(app: AppHandle, bounds: Option<Bounds>, dark: bool, bg: (u8, u8, u8)) -> Result<bool, String> {
+async fn main_tone(app: AppHandle, title: String) { if let Some(w) = app.get_webview_window("main") { let _ = w.set_theme(tone(&title)); } }
+#[tauri::command]
+async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u8, u8, u8)) -> Result<bool, String> {
     if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); return Ok(false) }
     let mut b = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("main.html".into())).title("在做").visible(false)
         .inner_size(1240.0, 820.0).min_inner_size(900.0, 520.0).center().background_color(tauri::window::Color(bg.0, bg.1, bg.2, 255));
-    let _ = dark;
+    b = b.theme(tone(&title));
     if let Some(r) = bounds {
         let seen = app.available_monitors().unwrap_or_default().iter().any(|m| {
             let (s, p, z) = (m.scale_factor(), m.position(), m.size()); let (x, y, w, h) = (p.x as f64 / s, p.y as f64 / s, z.width as f64 / s, z.height as f64 / s);
@@ -106,7 +109,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|a, _, _| { let _ = a.emit("menu", "open"); }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(bar::Shared::default()).manage(Mutex::new(None::<TrayItems>))
-        .invoke_handler(tauri::generate_handler![load, save, open_main, show_main, tray_sync, quit, open_at_start, bar::bar_hit, bar::bar_place, bar::bar_focus, bar::bar_show, bar::bar_drag, bar::bar_drop])
+        .invoke_handler(tauri::generate_handler![load, save, open_main, main_tone, show_main, tray_sync, quit, open_at_start, bar::bar_hit, bar::bar_place, bar::bar_focus, bar::bar_show, bar::bar_drag, bar::bar_drop])
         .setup(|app| {
             #[cfg(target_os = "macos")] app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let h = &app.handle().clone();

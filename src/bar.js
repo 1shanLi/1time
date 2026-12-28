@@ -164,7 +164,7 @@ function startAdd() {
   if (adding) return;
   adding = true;
   const r = document.createElement('div'), i = document.createElement('input');
-  r.className = 'row new'; r.style.height = T.row + 'px'; i.maxLength = 60; i.placeholder = '写下名字，按回车'; r.append(i); if (theme === 'pixel') rowsEl.append(r); else rowsEl.lastElementChild.before(r);
+  i.spellcheck = false; i.setAttribute('autocorrect', 'off'); r.className = 'row new'; r.style.height = T.row + 'px'; i.maxLength = 60; i.placeholder = '写下名字，按回车'; r.append(i); if (theme === 'pixel') rowsEl.append(r); else rowsEl.lastElementChild.before(r);
   size(); render(); scroll = Math.max(0, listFull() - listH()); report(); go();
   api.focus(true); setTimeout(() => i.focus(), 30);
   setTimeout(() => { if (!done && !document.hasFocus()) { stop(false); hold = true; setOpen(false); api.openMain('add'); } }, 500); // 系统不给焦点时，退回大窗口里加

@@ -20,7 +20,7 @@ cliclick c:.; sleep 1; cliclick t:hello; sleep 0.5; shot 05-typing; cliclick kp:
 away
 for t in code pixel paper; do pkill -x Zaizuo; sleep 1; node test/sample.js $D $t; ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" >> "$OUT/log.txt" 2>&1 & sleep 5; cliclick m:$((X-150)),$((Y-150)) w:100 m:$X,$Y; sleep 1; shot 06-$t; away; done
 # 拖到左上角
-cliclick m:$X,$((Y-6)) w:60 dd:$X,$((Y-6)); for i in $(seq 1 12); do cliclick dm:$((X-(X-120)*i/12)),$((Y-(Y-60)*i/12)); done; cliclick du:120,60; sleep 1; node test/show.js $D 拖到左上; shot 07-dragged; cliclick m:100,60; sleep 1; shot 08-topleft; away
+cliclick m:$X,$((Y-6)) w:60 dd:$X,$((Y-6)); for i in $(seq 1 12); do cliclick dm:$((X-(X-120)*i/12)),$((Y-(Y-60)*i/12)); done; cliclick du:120,60; sleep 1; node test/show.js $D 拖到左上; shot 07-dragged; cliclick m:300,400 w:200 m:$(node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/zaizuo-data/data.json")).prefs;console.log((p.dx+60)+","+(p.dy+30+20))'); sleep 1; shot 08-topleft; away
 pkill -x Zaizuo; sleep 1
 # 日历和统计
 for t in apple pixel code paper; do node test/sample.js $D $t; ZAIZUO_OPEN=1 ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" >> "$OUT/log.txt" 2>&1 & sleep 6; shot 09-main-$t; [ $t != paper ] && pkill -x Zaizuo && sleep 1; done

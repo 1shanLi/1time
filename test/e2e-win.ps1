@@ -9,7 +9,7 @@ public class U { [DllImport("user32.dll")] public static extern bool SetCursorPo
 [U]::SetProcessDPIAware() | Out-Null
 $wa = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $R = $wa.Right; $B = $wa.Bottom; "可用区 $wa"
 function Shot($n) { $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$Out\$n.png"); $g.Dispose(); $b.Dispose() }
-function Mv($x, $y) { [U]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
+function MoveTo($x, $y) { [U]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
 function Clk { [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
 function Front { $s = New-Object Text.StringBuilder 200; [U]::GetWindowText([U]::GetForegroundWindow(), $s, 200) | Out-Null; $s.ToString() }
 function Go($t, $open) { Get-Process Zaizuo -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; node test/sample.js $D $t; if ($open) { $env:ZAIZUO_OPEN = '1' } else { Remove-Item Env:ZAIZUO_OPEN -ErrorAction SilentlyContinue }; Start-Process $Exe; Start-Sleep 7 }
@@ -19,12 +19,12 @@ Start-Process notepad; Start-Sleep 3; Go apple
 if (-not (Get-Process Zaizuo -ErrorAction SilentlyContinue)) { '启动失败'; exit 1 }
 $n = (Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1); if ($n) { (New-Object -ComObject WScript.Shell).AppActivate($n.Id) | Out-Null }
 "前台：$(Front)"; Shot 01-pill
-Mv ($X - 200) ($Y - 200); Mv $X $Y; Start-Sleep 1; Shot 02-open; "展开后前台：$(Front)"
-Mv ($R - 250) (Row 2); Start-Sleep -Milliseconds 200; Clk; Start-Sleep 1; node test/show.js $D 点第2行; "点击后前台：$(Front)"
-Mv 300 300; Start-Sleep 1; Mv $X $Y; Start-Sleep 1; Mv ($R - 382 + 257) ($B - 10 - 608 + 23); Start-Sleep -Milliseconds 300; Shot 04-tools; Clk; Start-Sleep 1
-[Windows.Forms.SendKeys]::SendWait('hello'); Start-Sleep -Milliseconds 500; Shot 05-typing; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 400; [Windows.Forms.SendKeys]::SendWait('second{ENTER}'); Start-Sleep -Milliseconds 500; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500; node test/show.js $D 连加两件; "打字后前台：$(Front)"; Mv 300 300; Start-Sleep 1
-foreach ($t in 'code', 'pixel', 'paper') { Go $t; Mv ($X - 150) ($Y - 150); Mv $X $Y; Start-Sleep 1; Shot "06-$t"; Mv 300 300; Start-Sleep 1 }
-Mv $X ($Y - 6); [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..14) { Mv ($X - ($X - 120) * $i / 14) ($Y - ($Y - 60) * $i / 14) }; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; node test/show.js $D 拖到左上; Mv 100 60; Start-Sleep 1; Shot 08-topleft; Mv 700 700; Start-Sleep 1
+MoveTo ($X - 200) ($Y - 200); MoveTo $X $Y; Start-Sleep 1; Shot 02-open; "展开后前台：$(Front)"
+MoveTo ($R - 250) (Row 2); Start-Sleep -Milliseconds 200; Clk; Start-Sleep 1; node test/show.js $D 点第2行; "点击后前台：$(Front)"
+MoveTo 300 300; Start-Sleep 1; MoveTo $X $Y; Start-Sleep 1; MoveTo ($R - 382 + 257) ($B - 10 - 608 + 23); Start-Sleep -Milliseconds 300; Shot 04-tools; Clk; Start-Sleep 1
+[Windows.Forms.SendKeys]::SendWait('hello'); Start-Sleep -Milliseconds 500; Shot 05-typing; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 400; [Windows.Forms.SendKeys]::SendWait('second{ENTER}'); Start-Sleep -Milliseconds 500; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500; node test/show.js $D 连加两件; "打字后前台：$(Front)"; MoveTo 300 300; Start-Sleep 1
+foreach ($t in 'code', 'pixel', 'paper') { Go $t; MoveTo ($X - 150) ($Y - 150); MoveTo $X $Y; Start-Sleep 1; Shot "06-$t"; MoveTo 300 300; Start-Sleep 1 }
+MoveTo $X ($Y - 6); [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..14) { MoveTo ($X - ($X - 120) * $i / 14) ($Y - ($Y - 60) * $i / 14) }; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; node test/show.js $D 拖到左上; MoveTo 100 60; Start-Sleep 1; Shot 08-topleft; MoveTo 700 700; Start-Sleep 1
 foreach ($t in 'apple', 'pixel', 'code', 'paper') { Go $t $true; Shot "09-main-$t" }
 Go apple; '空转占用：'; Get-Process | Where-Object { $_.Name -match 'Zaizuo|msedgewebview2' } | Select-Object Name, Id, @{n = 'MB'; e = { [int]($_.WorkingSet64 / 1MB) } }, @{n = '私有MB'; e = { [int]($_.PrivateMemorySize64 / 1MB) } } | Format-Table
 $p = Get-Process Zaizuo, msedgewebview2 -ErrorAction SilentlyContinue; $a = ($p | Measure-Object CPU -Sum).Sum; Start-Sleep 20; $p | ForEach-Object { $_.Refresh() }; "20 秒里用的 CPU 时间：$(($p | Measure-Object CPU -Sum).Sum - $a) 秒"

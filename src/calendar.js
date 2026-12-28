@@ -154,7 +154,7 @@ function draw(tick) {
 
 // ———————————————— 加、改名、换颜色、排序 ————————————————
 $('add').onclick = () => {
-  const i = el('input'), w = el('div', 'adding', i); i.maxLength = 60; i.placeholder = '写下名字，按回车';
+  const i = el('input'), w = el('div', 'adding', i); i.maxLength = 60; i.spellcheck = false; i.setAttribute('autocorrect', 'off'); i.placeholder = '写下名字，按回车';
   $('add').hidden = true; $('add').after(w); i.focus();
   let done = false;
   const close = () => { if (done) return; done = true; const v = i.value; w.remove(); $('add').hidden = false; if (v.trim()) api.act('add', v); };
@@ -169,7 +169,7 @@ $('old').onclick = () => { showGone = !showGone; drawList(); };
 
 function popAct(id, anchor) {
   closePop();
-  const a = act(id), i = el('input', 'name'); i.value = a.name; i.maxLength = 60;
+  const a = act(id), i = el('input', 'name'); i.spellcheck = false; i.setAttribute('autocorrect', 'off'); i.value = a.name; i.maxLength = 60;
   const save = () => { if (i.value.trim() && i.value.trim() !== a.name) api.act('rename', id, i.value); };
   i.onkeydown = (e) => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter') { save(); i.onblur = null; closePop(); } if (e.key === 'Escape') { i.onblur = null; closePop(); } };
   i.onblur = save;
