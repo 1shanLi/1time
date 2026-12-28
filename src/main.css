@@ -26,6 +26,8 @@ aside { width: 296px; flex: none; background: var(--side); border-right: 1px sol
 .act:hover .t, .act:focus-within .t { display: none; }
 .act .j { display: none; height: 20px; line-height: 20px; padding: 0 7px; border-radius: 4px; font-size: var(--s); font-weight: 400; color: var(--mid); white-space: nowrap; }
 .act:hover .j, .act:focus-within .j { display: block; } #acts.rest .j { display: none; }
+/* 点击范围撑满整行高：点到按钮上下的缝里会变成只做这一件 */
+.act .j { position: relative; } .act .j::after, .pair .j::after { content: ''; position: absolute; inset: -7px 0 -12px; } .pair .j::after { inset: -4px 0; }
 .act .j:hover, .act .m:hover, .pair .j:hover { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--ink); }
 .act.held { z-index: 2; background: var(--paper); box-shadow: 0 0 0 .5px var(--edge), 0 4px 14px rgba(0,0,0,.16); }
 #acts.sorting .act:not(.held) { transition: transform .14s ease-out; }

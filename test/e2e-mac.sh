@@ -13,10 +13,10 @@ X=$((R-60)); Y=$((B-30)); away() { cliclick m:300,300; sleep 1; }
 echo "前台：$(front)"; shot 01-pill
 cliclick m:$((X-200)),$((Y-200)) w:200 m:$X,$Y; sleep 1; shot 02-open; echo "展开后前台：$(front)"
 # 面板高 142+74+9*42+14=608，第 k 行中心
-row() { echo $((B-10-608+74+7+42*($1-1)+21)); }
-cliclick m:$((R-250)),$(row 2) w:200 c:.; sleep 1; node test/show.js $D 点第2行; shot 03-switched; echo "点击后前台：$(front)"
+row() { echo $((B-10-608+63+42*($1-1)+21)); }
+cliclick m:$((R-250)),$(row 2) w:200 c:.; sleep 1; node test/show.js $D 点第2行 a2 || BAD=1; shot 03-switched; echo "点击后前台：$(front)"
 # 第 4 行的“同时做”，面板留着，两件都亮
-away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-250)),$(row 4) w:200 m:$((R-79)),$(row 4) w:200 c:.; sleep 1; node test/show.js $D 第4行同时做; shot 03-parallel
+away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-250)),$(row 4) w:200 m:$((R-79)),$(row 4) w:200 c:.; sleep 1; node test/show.js $D 第4行同时做 a2+a4 || BAD=1; shot 03-parallel
 away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-83)),$((B-10-608+23)) w:300; shot 04-tools
 cliclick c:.; sleep 1; cliclick t:hello; sleep 0.5; shot 05-typing; cliclick kp:return; sleep 0.4; cliclick t:second kp:return; sleep 0.5; cliclick kp:esc; sleep 0.5; node test/show.js $D 连加两件; echo "打字后前台：$(front)"
 away
@@ -31,3 +31,4 @@ pkill -x Zaizuo; sleep 1; node test/sample.js $D apple; ZAIZUO_DATA=$D "$APP/Con
 echo "空转占用："; ps -axo pid,rss,%cpu,comm | grep -iE "zaizuo|WebKit" | grep -v grep; A=$(ps -p $PID -o cputime=); sleep 20; echo "20 秒里主进程用的 CPU 时间：$A → $(ps -p $PID -o cputime=)"
 (screencapture -x -V 7 "$OUT/anim.mov" &) ; sleep 2; for i in 1 2 3; do cliclick m:$((X-200)),$((Y-200)) w:50 m:$X,$Y; sleep 0.7; cliclick m:300,300; sleep 0.7; done; sleep 4
 cat "$OUT/log.txt"
+exit ${BAD:-0}

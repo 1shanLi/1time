@@ -70,8 +70,10 @@ async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u
 }
 #[tauri::command]
 fn show_main(app: AppHandle) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if w.is_visible().unwrap_or(false) { return } // 已经露面就不再抢焦点
     #[cfg(target_os = "macos")] let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
-    if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.set_focus(); }
+    let _ = w.show(); let _ = w.set_focus();
 }
 
 // ———————————————— 托盘 / 菜单栏 ————————————————

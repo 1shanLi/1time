@@ -159,7 +159,9 @@ function what(x, y) {
   const b = el.closest('[data-go]'), r = el.closest('.row');
   if (b) return b.dataset.go;
   if (!r || r.classList.contains('new')) return null;
-  return el.closest('.x') ? 'x' + r.dataset.i : el.closest('.p') ? 'p' + r.dataset.i : +r.dataset.i;
+  // “同时做 / 停下”上下整行高都算点中：差几个像素就变成只做这一件，别的全停，太容易误伤
+  const p = r.querySelector('.p').getBoundingClientRect(), onP = p.width && x >= p.left - 4 && x <= p.right;
+  return el.closest('.x') ? 'x' + r.dataset.i : onP ? 'p' + r.dataset.i : +r.dataset.i;
 }
 
 // ———— 在面板里直接加、删、换风格 ————

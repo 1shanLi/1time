@@ -42,7 +42,8 @@ async function openMain(view) {
   view = ['cal', 'add'].includes(view) ? view : null;
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const made = await invoke('open_main', { bounds: prefs().win || null, title: TONE[themeNow()], bg: BG[themeNow()] || (dark ? [36, 38, 43] : [255, 255, 255]) });
-  if (made) wantView = view; else if (view) emit('view', view);
+  if (made) { wantView = view; setTimeout(() => invoke('show_main'), 2500); } // 正常由日历画好第一屏后自己露面；机器很慢、藏着的页面没跑起来时，到点也要露面
+  else if (view) emit('view', view);
 }
 api.act = async (name, ...args) => run(name, args);
 api.openMain = openMain;
