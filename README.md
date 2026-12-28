@@ -13,19 +13,30 @@
 - 左侧列表：点击切换，上下拖调整顺序，右键改名、换颜色或移除（移除后记录保留）。
 - 所有时间按秒记录。切换后 3 秒内又改，视为点错，不留记录。
 
+## 安装
+
+到仓库的 Actions 页，打开最新一次成功的“编译和检查”，在最下面下载 `mac` 或 `win-setup`（需要登录 GitHub）。
+
+- Mac（Apple 芯片，13.3 以上）：解压后拖进“应用程序”。没有付费签名，第一次打开会被拦，到“系统设置 → 隐私与安全性”点“仍要打开”。
+- Windows 10 / 11：运行安装程序，提示时点“更多信息 → 仍要运行”。
+
+记录存在本机：Mac 是 `~/Library/Application Support/在做/data.json`，Windows 是 `%APPDATA%\在做\data.json`。
+
 ## 开发
+
+需要 [Rust](https://rustup.rs) 和 Node。界面用系统自带的网页内核（Mac 是 WebKit，Windows 是 WebView2），外壳是 Tauri，所以整个软件只有 6 MB 左右。
 
     npm install
     npm start        # 运行
     npm test         # 测试记录逻辑
-    npm run dist     # 打包到 dist/
+    npm run dist     # 打包
 
 - `src/store.js`：记录逻辑，不依赖界面。
-- `src/bar.*`：角落小条。
-- `src/main.html`、`main.css`、`calendar.js`：日历窗口；`stats.js`、`stats.css`：统计页。
+- `src/host.js`：数据的唯一主人，读档、存档、执行操作；跟着小条窗口一直开着。`src/api.js`：界面和外壳之间的桥。
+- `src/bar.*`：角落小条。`src/main.html`、`main.css`、`calendar.js`：日历窗口。`stats.*`：统计页。
 - `src/themes.js`：四种风格的尺寸；颜色和字体在 `base.css`，大窗口的外观在 `skins.css`。加一种风格就改这三处和 `bar.css`。
-- `src/fonts`：JetBrains Mono、Fusion Pixel、霞鹜文楷，都是 OFL 许可证。`src/art`：像素画和铅笔纹理。
-- `src/main.js`：窗口、托盘、鼠标位置、保存文件。
-- `src/seed.json`：第一次打开时预填的事项。里面是私人内容，公开仓库前请删掉（已写进 .gitignore）。
+- `src-tauri/src/bar.rs`：小条的位置、鼠标、拖动。`platform.rs`：Mac 和 Windows 不同的部分。`main.rs`：存档、日历窗口、托盘。
+- `src/fonts`：JetBrains Mono、Fusion Pixel、霞鹜文楷，都是 OFL 许可证。
+- `test/e2e-*`：每次推送后在真的 Mac 和 Windows 上点一遍、截图，结果在 Actions 页。
 
 MIT 许可证
