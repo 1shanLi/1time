@@ -414,5 +414,5 @@ setInterval(() => {
   const h = [...$('days').children].find((x) => +x.dataset.day === day); if (h) h.querySelector('.num').textContent = brief(Store.real(cut(day, addDays(day, 1), now)));
 }, 1000);
 
-// 都准备好了，向 host.js 要数据；画好第一屏再让窗口露面
-setTimeout(() => emit('main-ready'), 0);
+// 等监听都登记好，再向 host.js 要数据，否则发来的数据会丢，窗口就一直空着；没收到就隔一会儿再要。画好第一屏再让窗口露面
+(async () => { await Promise.allSettled(wired); while (first) { emit('main-ready'); await new Promise((r) => setTimeout(r, 1000)); } })();
