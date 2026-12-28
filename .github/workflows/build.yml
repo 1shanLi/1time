@@ -1,0 +1,46 @@
+name: 编译和检查
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm install --no-audit --no-fund && npm test
+      - run: npx tauri build --bundles app
+      - run: mkdir -p dist && cd src-tauri/target/release/bundle/macos && codesign -dv --verbose=2 Zaizuo.app; du -sh Zaizuo.app && ditto -c -k --keepParent Zaizuo.app "$GITHUB_WORKSPACE/dist/Zaizuo-Mac.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/Zaizuo-Mac.zip }
+      - run: brew install cliclick >/dev/null && bash test/e2e-mac.sh src-tauri/target/release/bundle/macos/Zaizuo.app shots 2>&1
+        timeout-minutes: 8
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: mac-shots, path: shots }
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm install --no-audit --no-fund
+      - run: npx tauri build --no-bundle
+      - uses: actions/upload-artifact@v4
+        with: { name: win-exe, path: src-tauri/target/release/Zaizuo.exe }
+      - run: powershell -ExecutionPolicy Bypass -File test/e2e-win.ps1 (Resolve-Path src-tauri/target/release/Zaizuo.exe) (Join-Path $PWD shots)
+        timeout-minutes: 8
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: win-shots, path: shots }
+  installer:
+    needs: win
+    if: always() && needs.win.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: win-exe, path: dist }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis >/dev/null && makensis -V2 build/win.nsi && ls -la dist
+      - uses: actions/upload-artifact@v4
+        with: { name: win-setup, path: dist/Zaizuo-Windows-Setup.exe }

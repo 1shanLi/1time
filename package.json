@@ -1,19 +1,13 @@
 {
   "name": "zaizuo",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "常驻桌面角落，记录你正在做哪件事",
-  "main": "src/main.js",
+  "private": true,
   "scripts": {
-    "start": "electron .",
+    "start": "tauri dev",
     "test": "node --test test/*.test.js",
-    "dist": "node build.js"
+    "dist": "tauri build"
   },
-  "keywords": [],
-  "author": "",
   "license": "MIT",
-  "devDependencies": {
-    "@electron/packager": "^20.3.1",
-    "electron": "^45.8.2"
-  },
-  "productName": "在做"
+  "devDependencies": { "@tauri-apps/cli": "^2" }
 }

@@ -4,9 +4,8 @@ Name "在做"
 OutFile "..\dist\Zaizuo-Windows-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Zaizuo"
 RequestExecutionLevel user
-Icon "icon.ico"
-UninstallIcon "icon.ico"
 !include MUI2.nsh
+!include LogicLib.nsh
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Zaizuo.exe"
@@ -16,23 +15,36 @@ UninstallIcon "icon.ico"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\Zaizuo"
+!define WV "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Section
   nsExec::Exec 'taskkill /IM Zaizuo.exe'
   Sleep 800
   nsExec::Exec 'taskkill /F /IM Zaizuo.exe'
+  Sleep 300
+  RMDir /r "$INSTDIR" ; 旧版有两百多兆，换新前清掉；时间记录不在这里
   SetOutPath "$INSTDIR"
-  File /r "..\dist\Zaizuo-win32-x64\*.*"
+  File "..\dist\Zaizuo.exe"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\在做.lnk" "$INSTDIR\Zaizuo.exe"
   CreateShortcut "$DESKTOP\在做.lnk" "$INSTDIR\Zaizuo.exe"
   WriteRegStr HKCU "${UK}" "DisplayName" "在做"
   WriteRegStr HKCU "${UK}" "DisplayIcon" "$INSTDIR\Zaizuo.exe"
-  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.3.1"
+  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.4.0"
   WriteRegStr HKCU "${UK}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  ; 界面用系统自带的 WebView2。Win11 和更新过的 Win10 都有，没有才下载
+  ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WV}" "pv"
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "Software\${WV}" "pv"
+  ${EndIf}
+  ${If} $0 == ""
+    DetailPrint "正在安装 WebView2…"
+    nsExec::Exec 'powershell -NoProfile -Command "Invoke-WebRequest https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile $\"$TEMP\wv2.exe$\"; Start-Process $\"$TEMP\wv2.exe$\" -ArgumentList /silent,/install -Wait"'
+  ${EndIf}
 SectionEnd
 ; 卸载不删除时间记录
 Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM Zaizuo.exe'
+  Sleep 300
   Delete "$SMPROGRAMS\在做.lnk"
   Delete "$DESKTOP\在做.lnk"
   RMDir /r "$INSTDIR"

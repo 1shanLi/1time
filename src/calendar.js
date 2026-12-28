@@ -353,7 +353,7 @@ function pixelSize() {
 }
 document.fonts.addEventListener('loadingdone', () => draw());
 let first = true;
-api.on('state', (v) => { st = v; setTheme(v.theme); if (first) { first = false; if (tab === 'cal' && view === 'year') view = 'week'; hours(); draw(); toNow(); } else draw(); });
+api.on('state', (v) => { if (first) setTimeout(() => invoke('show_main'), 30); st = v; setTheme(v.theme); if (first) { first = false; if (tab === 'cal' && view === 'year') view = 'week'; hours(); draw(); toNow(); } else draw(); });
 api.on('view', (v) => { if (v === 'add') $('add').click(); else setTab(v); });
 // 每秒走一次：正在做的那块、列表里的时间、日历上正在长的那一段
 setInterval(() => {
@@ -370,3 +370,6 @@ setInterval(() => {
   const lg = document.querySelector('.log[data-live] .t'); if (lg) lg.textContent = dur(now - st.current.s);
   const h = [...$('days').children].find((x) => +x.dataset.day === day); if (h) h.lastChild.textContent = dur(sumOf(Store.totals(st, day, addDays(day, 1), now)));
 }, 1000);
+
+// 都准备好了，向 host.js 要数据；画好第一屏再让窗口露面
+setTimeout(() => emit('main-ready'), 0);
