@@ -118,16 +118,16 @@
 ## 安装
 
 <p>
-  <a href="https://github.com/1shanLi/1time/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess"><img src="https://img.shields.io/badge/下载_Mac_版-171a23?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Mac 版"></a>
-  <a href="https://github.com/1shanLi/1time/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess"><img src="https://img.shields.io/badge/下载_Windows_版-5bc8ae?style=for-the-badge" alt="下载 Windows 版"></a>
+  <a href="https://github.com/1shanLi/1time/releases/latest/download/1time-Mac.zip"><img src="https://img.shields.io/badge/下载_Mac_版-171a23?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Mac 版"></a>
+  <a href="https://github.com/1shanLi/1time/releases/latest/download/1time-Windows-Setup.exe"><img src="https://img.shields.io/badge/下载_Windows_版-5bc8ae?style=for-the-badge" alt="下载 Windows 版"></a>
 </p>
 
-登录 GitHub，打开列表里最上面那次，拉到底下载：
+点一下就开始下载，不用登录。各个版本都在[发布页](https://github.com/1shanLi/1time/releases)。
 
-| 系统 | 下载 | 然后 |
-|:--|:--|:--|
-| macOS 13.3+，Apple 芯片 | `mac` | 解压，拖进“应用程序” |
-| Windows 10 / 11 | `win-setup` | 解压，运行安装程序 |
+| 系统 | 装法 |
+|:--|:--|
+| macOS 13.3+，Apple 芯片 | 解压 `1time-Mac.zip`，把 1time 拖进“应用程序”，打开 |
+| Windows 10 / 11 | 运行 `1time-Windows-Setup.exe` |
 
 > [!NOTE]
 > 没有买签名证书，第一次打开会被系统拦下。
