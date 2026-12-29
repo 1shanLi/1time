@@ -1,6 +1,6 @@
 ﻿param($Exe, $Out)
 $ErrorActionPreference = 'Continue'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
-New-Item -ItemType Directory -Force $Out | Out-Null; $D = "$env:TEMP\zaizuo-data"; $env:ZAIZUO_DATA = $D
+New-Item -ItemType Directory -Force $Out | Out-Null; $D = "$env:TEMP\1time-data"; $env:ONETIME_DATA = $D
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices; using System.Text;
@@ -13,11 +13,11 @@ function Shot($n) { $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-
 function MoveTo($x, $y) { [U]::SetCursorPos([int]$x, [int]$y) | Out-Null; Start-Sleep -Milliseconds 60 }
 function Clk { [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
 function Front { $s = New-Object Text.StringBuilder 200; [U]::GetWindowText([U]::GetForegroundWindow(), $s, 200) | Out-Null; $s.ToString() }
-function Go($t, $open) { Get-Process Zaizuo -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; node test/sample.js $D $t; if ($open) { $env:ZAIZUO_OPEN = '1' } else { Remove-Item Env:ZAIZUO_OPEN -ErrorAction SilentlyContinue }; Start-Process $Exe; node test/ready.js $D | Out-Host; Start-Sleep 4 }
+function Go($t, $open) { Get-Process 1time -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1; node test/sample.js $D $t; if ($open) { $env:ONETIME_OPEN = '1' } else { Remove-Item Env:ONETIME_OPEN -ErrorAction SilentlyContinue }; Start-Process $Exe; node test/ready.js $D | Out-Host; Start-Sleep 4 }
 function Row($k) { $B - 10 - 608 + 63 + 42 * ($k - 1) + 21 }
 $X = $R - 60; $Y = $B - 30
 Start-Process notepad; Start-Sleep 3; Go apple
-if (-not (Get-Process Zaizuo -ErrorAction SilentlyContinue)) { '启动失败'; exit 1 }
+if (-not (Get-Process 1time -ErrorAction SilentlyContinue)) { '启动失败'; exit 1 }
 $n = (Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1); if ($n) { (New-Object -ComObject WScript.Shell).AppActivate($n.Id) | Out-Null }
 "前台：$(Front)"; Shot 01-pill
 MoveTo ($X - 200) ($Y - 200); MoveTo $X $Y; Start-Sleep 1; Shot 02-open; "展开后前台：$(Front)"
@@ -28,6 +28,6 @@ MoveTo 300 300; Start-Sleep 1; MoveTo $X $Y; Start-Sleep 1; MoveTo ($R - 83) ($B
 foreach ($t in 'code', 'pixel', 'paper') { Go $t; MoveTo ($X - 150) ($Y - 150); MoveTo $X $Y; Start-Sleep 1; Shot "06-$t"; MoveTo 300 300; Start-Sleep 1 }
 MoveTo $X ($Y - 6); [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); foreach ($i in 1..14) { MoveTo ($X - ($X - 120) * $i / 14) ($Y - ($Y - 60) * $i / 14) }; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 1; node test/show.js $D 拖到左上; MoveTo 100 60; Start-Sleep 1; Shot 08-topleft; MoveTo 700 700; Start-Sleep 1
 foreach ($t in 'apple', 'pixel', 'code', 'paper') { Go $t $true; foreach ($i in 1..10) { Shot "09-main-$t"; $r = node test/painted.js "$Out\09-main-$t.png"; $e = $LASTEXITCODE; if (-not $e) { break }; Start-Sleep 2 }; "[$t] $r"; if ($e) { $bad = 1 }; $q = [U]::Widest('在做'); $ok = $q[2] - $q[0] -gt 500 -and $q[1] -ge $wa.Top -and $q[3] -le $B; "[$t] 日历窗口 $q$(if (-not $ok) { '，不对：超出了屏幕能用的地方' })"; if (-not $ok) { $bad = 1 } }
-Go apple; '空转占用：'; Get-Process | Where-Object { $_.Name -match 'Zaizuo|msedgewebview2' } | Select-Object Name, Id, @{n = 'MB'; e = { [int]($_.WorkingSet64 / 1MB) } }, @{n = '私有MB'; e = { [int]($_.PrivateMemorySize64 / 1MB) } } | Format-Table
-$p = Get-Process Zaizuo, msedgewebview2 -ErrorAction SilentlyContinue; $a = ($p | Measure-Object CPU -Sum).Sum; Start-Sleep 20; $p | ForEach-Object { $_.Refresh() }; "20 秒里用的 CPU 时间：$(($p | Measure-Object CPU -Sum).Sum - $a) 秒"
+Go apple; '空转占用：'; Get-Process | Where-Object { $_.Name -match '1time|msedgewebview2' } | Select-Object Name, Id, @{n = 'MB'; e = { [int]($_.WorkingSet64 / 1MB) } }, @{n = '私有MB'; e = { [int]($_.PrivateMemorySize64 / 1MB) } } | Format-Table
+$p = Get-Process 1time, msedgewebview2 -ErrorAction SilentlyContinue; $a = ($p | Measure-Object CPU -Sum).Sum; Start-Sleep 20; $p | ForEach-Object { $_.Refresh() }; "20 秒里用的 CPU 时间：$(($p | Measure-Object CPU -Sum).Sum - $a) 秒"
 if ($bad) { exit 1 }; exit 0

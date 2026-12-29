@@ -26,13 +26,13 @@ mod imp {
     pub fn setup_bar(win: &WebviewWindow) {
         let w = ns(win);
         unsafe {
-            let cls: &AnyClass = match ClassBuilder::new(c"ZaizuoPanel", NSPanel::class()) {
+            let cls: &AnyClass = match ClassBuilder::new(c"OneTimePanel", NSPanel::class()) {
                 Some(mut b) => {
                     b.add_method(sel!(canBecomeKeyWindow), can_key as extern "C-unwind" fn(_, _) -> _);
                     b.add_method(sel!(canBecomeMainWindow), no as extern "C-unwind" fn(_, _) -> _);
                     b.register()
                 }
-                None => class!(ZaizuoPanel),
+                None => class!(OneTimePanel),
             };
             objc2::ffi::object_setClass(w as *const _ as *mut AnyObject, cls);
             let mask: usize = msg_send![w, styleMask];

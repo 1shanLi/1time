@@ -10,8 +10,14 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
-// ———————————————— 数据：一个 JSON 文件，先写临时文件再替换，断电也不会写坏。位置和旧版相同 ————————————————
-fn dir(app: &AppHandle) -> PathBuf { std::env::var_os("ZAIZUO_DATA").map(PathBuf::from).unwrap_or_else(|| app.path().data_dir().unwrap().join("在做")) }
+// ———————————————— 数据：一个 JSON 文件，先写临时文件再替换 ————————————————
+// 软件早先叫“在做”，记录也放在那个名字的文件夹里：第一次打开时整个改名过来，改不了就继续用原来的
+fn dir(app: &AppHandle) -> PathBuf {
+    if let Some(d) = std::env::var_os("ONETIME_DATA") { return d.into() }
+    let base = app.path().data_dir().unwrap(); let (new, old) = (base.join("1time"), base.join("在做"));
+    if !new.exists() && old.exists() && fs::rename(&old, &new).is_err() { return old }
+    new
+}
 fn read(p: &PathBuf) -> Option<String> {
     let s = fs::read_to_string(p).ok()?; let v: Value = serde_json::from_str(&s).ok()?;
     (v["activities"].is_array() && v["sessions"].is_array()).then_some(s)
@@ -54,7 +60,7 @@ fn keep_in(w: &tauri::WebviewWindow, placed: bool) {
 #[tauri::command]
 async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u8, u8, u8)) -> Result<bool, String> {
     if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); return Ok(false) }
-    let mut b = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("main.html".into())).title("在做").visible(false)
+    let mut b = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("main.html".into())).title("1time").visible(false)
         .inner_size(1240.0, 820.0).min_inner_size(900.0, 520.0).background_color(tauri::window::Color(bg.0, bg.1, bg.2, 255));
     b = b.theme(tone(&title));
     let mut placed = false;
@@ -93,7 +99,7 @@ fn show_main(app: AppHandle) {
 struct TrayItems { show: CheckMenuItem<Wry>, themes: Vec<(String, CheckMenuItem<Wry>)> }
 #[tauri::command]
 fn tray_sync(app: AppHandle, name: String, theme: String, shown: bool) {
-    if let Some(t) = app.tray_by_id("tray") { let _ = t.set_tooltip(Some(format!("在做：{name}"))); }
+    if let Some(t) = app.tray_by_id("tray") { let _ = t.set_tooltip(Some(format!("1time：{name}"))); }
     if let Some(s) = app.state::<Mutex<Option<TrayItems>>>().lock().unwrap().as_ref() { let _ = s.show.set_checked(shown); for (id, i) in &s.themes { let _ = i.set_checked(*id == theme); } }
 }
 #[tauri::command]
@@ -121,7 +127,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 #[tauri::command]
-fn open_at_start() -> bool { std::env::var_os("ZAIZUO_OPEN").is_some() }
+fn open_at_start() -> bool { std::env::var_os("ONETIME_OPEN").is_some() }
 #[tauri::command]
 fn quit(app: AppHandle) { app.exit(0) }
 
@@ -137,17 +143,20 @@ fn main() {
             #[cfg(target_os = "macos")] {
                 let p = |t: &str, k: fn(&AppHandle, Option<&str>) -> tauri::Result<PredefinedMenuItem<Wry>>| k(h, Some(t));
                 app.set_menu(Menu::with_items(h, &[
-                    &Submenu::with_items(h, "在做", true, &[&p("隐藏", PredefinedMenuItem::hide)?, &PredefinedMenuItem::separator(h)?, &p("退出在做", PredefinedMenuItem::quit)?])?,
+                    &Submenu::with_items(h, "1time", true, &[&p("隐藏", PredefinedMenuItem::hide)?, &PredefinedMenuItem::separator(h)?, &p("退出 1time", PredefinedMenuItem::quit)?])?,
                     &Submenu::with_items(h, "编辑", true, &[&p("剪切", PredefinedMenuItem::cut)?, &p("拷贝", PredefinedMenuItem::copy)?, &p("粘贴", PredefinedMenuItem::paste)?, &p("全选", PredefinedMenuItem::select_all)?])?,
                     &Submenu::with_items(h, "窗口", true, &[&p("最小化", PredefinedMenuItem::minimize)?, &p("关闭", PredefinedMenuItem::close_window)?])?,
                 ])?)?;
             }
             platform::keep_awake();
-            let b = WebviewWindowBuilder::new(h, "bar", WebviewUrl::App("bar.html".into())).title("在做").visible(false).inner_size(444.0, 200.0)
+            let b = WebviewWindowBuilder::new(h, "bar", WebviewUrl::App("bar.html".into())).title("1time").visible(false).inner_size(444.0, 200.0)
                 .decorations(false).transparent(true).shadow(false).resizable(false).maximizable(false).minimizable(false).skip_taskbar(true).always_on_top(true)
                 .focused(false).focusable(cfg!(target_os = "linux")).accept_first_mouse(true).background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled).build()?;
             platform::setup_bar(&b);
             platform::smooth(&b);
+            #[cfg(target_os = "macos")] if let Ok(d) = app.path().home_dir() { // 改名前设过开机启动的，换成新的
+                let old = d.join("Library/LaunchAgents/Zaizuo.plist"); if old.exists() && app.autolaunch().enable().is_ok() { let _ = fs::remove_file(old); }
+            }
             tray(h)?;
             bar::watch(h.clone());
             Ok(())

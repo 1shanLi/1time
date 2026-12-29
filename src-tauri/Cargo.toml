@@ -1,10 +1,10 @@
 [package]
-name = "zaizuo"
+name = "onetime"
 version = "0.5.0"
 edition = "2021"
 
 [[bin]]
-name = "Zaizuo"
+name = "onetime"
 path = "src/main.rs"
 
 [build-dependencies]

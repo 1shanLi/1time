@@ -1,10 +1,10 @@
 #!/bin/bash
 # 在真的 Mac 上跑：开软件、移鼠标、点、打字、拖、截图
-APP="$1"; OUT="$2"; D=/tmp/zaizuo-data; mkdir -p "$OUT"
+APP="$1"; OUT="$2"; D=/tmp/1time-data; mkdir -p "$OUT"
 sw_vers; system_profiler SPDisplaysDataType | grep -i resolution
 read W H < <(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F', ' '{print $3, $4}'); echo "屏幕 $W x $H"
 node test/sample.js $D apple; open -a TextEdit; sleep 3
-T0=$(node -e 'console.log(Date.now())'); ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" > "$OUT/log.txt" 2>&1 & PID=$!
+T0=$(node -e 'console.log(Date.now())'); ONETIME_DATA=$D "$APP/Contents/MacOS/1time" > "$OUT/log.txt" 2>&1 & PID=$!
 node test/ready.js $D; sleep 3; ps -p $PID || { echo 启动失败; cat "$OUT/log.txt"; exit 1; }
 shot() { screencapture -x "$OUT/$1.png"; }
 front() { osascript -e 'tell application "System Events" to get name of first process whose frontmost is true' 2>&1; }
@@ -20,15 +20,15 @@ cliclick m:$((R-250)),$(row 4) w:200 m:$((R-79)),$(row 4) w:200 c:.; sleep 1; no
 away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-83)),$((B-10-608+23)) w:300; shot 04-tools
 cliclick c:.; sleep 1; cliclick t:hello; sleep 0.5; shot 05-typing; cliclick kp:return; sleep 0.4; cliclick t:second kp:return; sleep 0.5; cliclick kp:esc; sleep 0.5; node test/show.js $D 连加两件; echo "打字后前台：$(front)"
 away
-for t in code pixel paper; do pkill -x Zaizuo; sleep 1; node test/sample.js $D $t; ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; sleep 3; cliclick m:$((X-150)),$((Y-150)) w:100 m:$X,$Y; sleep 1; shot 06-$t; away; done
+for t in code pixel paper; do pkill -x 1time; sleep 1; node test/sample.js $D $t; ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; sleep 3; cliclick m:$((X-150)),$((Y-150)) w:100 m:$X,$Y; sleep 1; shot 06-$t; away; done
 # 拖到左上角
-cliclick m:$((X-150)),$((Y-150)) w:120 m:$X,$((Y-6)) w:70 dd:$X,$((Y-6)); for i in $(seq 1 12); do cliclick dm:$((X-(X-120)*i/12)),$((Y-(Y-60)*i/12)); done; cliclick du:120,60; sleep 1; node test/show.js $D 拖到左上; shot 07-dragged; cliclick m:300,400 w:200 m:$(node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/zaizuo-data/data.json")).prefs;console.log((p.dx+60)+","+(p.dy+30+20))'); sleep 1; shot 08-topleft; away
-pkill -x Zaizuo; sleep 1
+cliclick m:$((X-150)),$((Y-150)) w:120 m:$X,$((Y-6)) w:70 dd:$X,$((Y-6)); for i in $(seq 1 12); do cliclick dm:$((X-(X-120)*i/12)),$((Y-(Y-60)*i/12)); done; cliclick du:120,60; sleep 1; node test/show.js $D 拖到左上; shot 07-dragged; cliclick m:300,400 w:200 m:$(node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/1time-data/data.json")).prefs;console.log((p.dx+60)+","+(p.dy+30+20))'); sleep 1; shot 08-topleft; away
+pkill -x 1time; sleep 1
 # 日历
-for t in apple pixel code paper; do node test/sample.js $D $t; ZAIZUO_OPEN=1 ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; shot 09-main-$t; node test/painted.js "$OUT/09-main-$t.png" > $D/painted.txt && break; done; echo "[$t] $(cat $D/painted.txt)"; grep -q 不对 $D/painted.txt && BAD=1; [ $t != paper ] && pkill -x Zaizuo && sleep 1; done
+for t in apple pixel code paper; do node test/sample.js $D $t; ONETIME_OPEN=1 ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; shot 09-main-$t; node test/painted.js "$OUT/09-main-$t.png" > $D/painted.txt && break; done; echo "[$t] $(cat $D/painted.txt)"; grep -q 不对 $D/painted.txt && BAD=1; [ $t != paper ] && pkill -x 1time && sleep 1; done
 # 动画录像和占用
-pkill -x Zaizuo; sleep 1; node test/sample.js $D apple; ZAIZUO_DATA=$D "$APP/Contents/MacOS/Zaizuo" & PID=$!; node test/ready.js $D; sleep 4
-echo "空转占用："; ps -axo pid,rss,%cpu,comm | grep -iE "zaizuo|WebKit" | grep -v grep; A=$(ps -p $PID -o cputime=); sleep 20; echo "20 秒里主进程用的 CPU 时间：$A → $(ps -p $PID -o cputime=)"
+pkill -x 1time; sleep 1; node test/sample.js $D apple; ONETIME_DATA=$D "$APP/Contents/MacOS/1time" & PID=$!; node test/ready.js $D; sleep 4
+echo "空转占用："; ps -axo pid,rss,%cpu,comm | grep -E "MacOS/1time|WebKit" | grep -v grep; A=$(ps -p $PID -o cputime=); sleep 20; echo "20 秒里主进程用的 CPU 时间：$A → $(ps -p $PID -o cputime=)"
 (screencapture -x -V 7 "$OUT/anim.mov" &) ; sleep 2; for i in 1 2 3; do cliclick m:$((X-200)),$((Y-200)) w:50 m:$X,$Y; sleep 0.7; cliclick m:300,300; sleep 0.7; done; sleep 4
 cat "$OUT/log.txt"
 exit ${BAD:-0}

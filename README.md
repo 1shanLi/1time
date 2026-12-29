@@ -2,7 +2,7 @@
   <img src="docs/hero.svg" width="100%" alt="一个正在走的点阵计时器，从你打开这一页开始">
 </p>
 
-<h1 align="center">在做</h1>
+<h1 align="center">1time</h1>
 
 <p align="center">角落里的一根小条，记着你正在做的每一件事。</p>
 
@@ -38,7 +38,7 @@
 
 很少有人是存心浪费时间的，更多时候只是没看见。钱花出去有账单，时间花出去什么也不留下。忙了一整天，晚上回头想，只记得很忙，想不起忙了什么。看不见的东西，很难谈得上珍惜。
 
-“在做”就是这么来的：**给时间也留一份账单，让你看见它去了哪。**
+1time 就是这么来的：**给时间也留一份账单，让你看见它去了哪。**
 
 记录时间，难在天天记。要是每换一件事都得切窗口、填表、点开始再点结束，没几天就不想记了。所以我们给它定了几条规矩：
 
@@ -48,7 +48,7 @@
 - **只记录，不评判。** 没有目标，没有打卡，也不给你打分。时间怎么花，你自己看了自己定。
 - **只属于你。** 记录存在你自己的电脑里，不上传，不用注册。
 
-页面最上面那个钟，从你打开这一页就开始走了。每一秒本来就在这样过去，“在做”只是让它看得见。
+页面最上面那个钟，从你打开这一页就开始走了。每一秒本来就在这样过去，1time 只是让它看得见。
 
 ## 它怎么用
 
@@ -175,11 +175,11 @@ npm run dist       # 打包
 
 ## 你的数据就是一个文件
 
-一个人每天在做什么，是很私人的事。所以“在做”没有账号，没有云，也没有埋点，软件本身从不联网。全部记录就是你电脑里的一个 JSON 文件，看得懂，拷得走，随时可以删。
+一个人每天在做什么，是很私人的事。所以 1time 没有账号，没有云，也没有埋点，软件本身从不联网。全部记录就是你电脑里的一个 JSON 文件，看得懂，拷得走，随时可以删。
 
 ```jsonc
-// macOS    ~/Library/Application Support/在做/data.json
-// Windows  %APPDATA%\在做\data.json
+// macOS    ~/Library/Application Support/1time/data.json
+// Windows  %APPDATA%\1time\data.json
 {
   "version": 2,
   "activities": [{ "id": "a1", "name": "写代码", "color": 3 }],
@@ -196,7 +196,7 @@ npm run dist       # 打包
 jq -r '(.activities | map({(.id): .name}) | add) as $name
   | .sessions | group_by(.id)
   | map({n: $name[.[0].id], h: (map(.e - .s) | add / 36e5)}) | sort_by(-.h)[]
-  | "\(.h | round) h\t\(.n)"' ~/Library/Application\ Support/在做/data.json
+  | "\(.h | round) h\t\(.n)"' ~/Library/Application\ Support/1time/data.json
 ```
 
 ## 怎么搭的
