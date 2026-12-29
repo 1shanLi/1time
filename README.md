@@ -24,14 +24,7 @@
 
 <img src="docs/demo.webp" width="100%" alt="演示：鼠标移到屏幕角落的小条上，面板展开；点“看论文”换成只做它；点“跑编译”那行的“同时做”，两件一起计时；点加号，打字新增“给 README 录动图”；鼠标移开，小条缩回去">
 
-<table>
-  <tr>
-    <td align="center" width="25%"><h3>5.9 MB</h3><sub>装好以后，Mac 版</sub></td>
-    <td align="center" width="25%"><h3>120 fps</h3><sub>高刷屏上的展开和收起</sub></td>
-    <td align="center" width="25%"><h3>0</h3><sub>个前端框架、账号、联网请求</sub></td>
-    <td align="center" width="25%"><h3>1</h3><sub>个 JSON 文件，装下全部记录</sub></td>
-  </tr>
-</table>
+<img src="docs/numbers.svg" width="100%" alt="Mac 版装好以后 5.9 MB；高刷屏上的展开和收起 120 fps；0 个前端框架、账号、联网请求；1 个文件，装下全部记录">
 
 ## 四种风格，同一根小条
 
@@ -158,14 +151,13 @@ jq -r '(.activities | map({(.id): .name}) | add) as $name
 外壳是 Rust，界面是不带框架、不用打包的原生 JS，直接跑在系统自带的网页内核里，所以才这么小。
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 32}}}%%
 flowchart LR
-  M(["鼠标"]) --> BR["<b>bar.rs</b><br>拖动、贴边"]
-  BR --> B["<b>bar.js</b><br>角落小条"]
+  BR["<b>bar.rs</b><br>鼠标、贴边"] --> B["<b>bar.js</b><br>角落小条"]
   B --> H["<b>host.js</b><br>唯一能改数据的地方"]
   C["<b>calendar.js</b><br>日历和统计"] <--> H
   H <--> S["<b>store.js</b><br>记录逻辑"]
-  H --> R["<b>main.rs</b><br>存档"]
-  R --> F[("data.json")]
+  H --> R["<b>main.rs</b><br>存进 data.json"]
 ```
 
 几个有意思的地方：
