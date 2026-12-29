@@ -112,3 +112,42 @@ html, body { height: 100%; background: transparent; }
 [data-theme=pixel] .row input { font-size: 24px; height: 36px; border: 2px solid var(--accent); }
 #card #now.ask { --c: var(--accent); }
 [data-theme=code] #card #now.ask { --c: var(--c4); --d: var(--c4); }
+
+/* ———— 到点提醒：轻轻冒出来，不吓人 ———— */
+.noting #card { opacity: 0; transition-duration: .3s; } .noting.closing #card { opacity: 1; transition: opacity .3s ease-out .22s; } .away #note { opacity: 0; }
+#note { position: absolute; z-index: 5; white-space: nowrap; }
+#slip { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding: 14px 18px; background: color-mix(in srgb, var(--c) 7%, var(--paper)); overflow: hidden; box-shadow: 0 0 0 .5px var(--edge); }
+#ntop, #nname { grid-column: 1 / -1; } #nname { overflow: hidden; } #nname b { font-weight: inherit; position: relative; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; } #nname svg, #room { display: none; }
+#ntop, #nsub { color: var(--mid); } #nsub { overflow: hidden; text-overflow: ellipsis; }
+#note button { height: 30px; padding: 0 13px; border-radius: var(--r); text-align: center; background: color-mix(in srgb, var(--c) 15%, transparent); transition: background-color .2s; } #note button.over { background: color-mix(in srgb, var(--c) 30%, transparent); }
+/* 一团柔光，像呼吸一样亮三下，慢慢淡掉 */
+#glow { position: absolute; inset: 2px; box-shadow: 0 0 26px 5px color-mix(in srgb, var(--c) 75%, transparent); opacity: .35; animation: breathe 2.8s ease-in-out .9s 3; } @keyframes breathe { 0%, 100% { opacity: .35; } 45% { opacity: .9; } }
+#ntop, #nname, #nsub, #note button { animation: soft .7s ease-out .16s backwards; } #nname { animation-delay: .24s; } #nsub, #note button { animation-delay: .36s; } @keyframes soft { from { opacity: 0; transform: translateY(4px); } }
+.closing #slip > * { opacity: 0; transition: opacity .16s; } /* 收起时字先淡掉，不跟小条上的字叠在一起 */
+
+[data-theme=apple] #glow, [data-theme=apple] #slip { border-radius: 22px; }
+[data-theme=apple] #slip { padding: 15px 14px 14px 20px; }
+[data-theme=apple] #ntop, [data-theme=apple] #nsub { font-size: 13px; line-height: 18px; } [data-theme=apple] #nname { font-size: 23px; line-height: 34px; font-weight: 600; }
+[data-theme=apple] #nname::before { content: ''; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--c); margin: 12px 10px 0 0; vertical-align: top; } [data-theme=apple] #nname b { max-width: calc(100% - 22px); }
+[data-theme=apple] #note button { border-radius: 15px; font-size: 13px; }
+
+[data-theme=code] #slip { font-size: 14px; line-height: 20px; }
+[data-theme=code] #ntop::before { content: '# '; color: var(--soft); }
+[data-theme=code] #nname { font-size: 22px; line-height: 40px; font-weight: 700; color: var(--c); }
+[data-theme=code] #nname::after { content: ''; display: inline-block; width: 10px; height: 22px; margin: 9px 0 0 8px; background: var(--c); vertical-align: top; animation: blink 1.6s ease-in-out 6; opacity: .75; } @keyframes blink { 50% { opacity: .1; } } [data-theme=code] #nname b { max-width: calc(100% - 20px); }
+
+/* 像素：右边那间房的灯慢慢亮起来 */
+[data-theme=pixel] #slip { background: #2a1f3d; box-shadow: inset 0 0 0 4px #17102a; padding: 16px 20px 18px; font-size: 24px; line-height: 28px; row-gap: 4px; }
+[data-theme=pixel] #glow { box-shadow: 0 0 26px 5px color-mix(in srgb, #f7d9a0 60%, transparent); }
+[data-theme=pixel] #ntop { color: var(--accent); max-width: 200px; overflow: hidden; text-overflow: ellipsis; } [data-theme=pixel] #nname { max-width: 196px; line-height: 32px; } [data-theme=pixel] #nname b { padding-bottom: 4px; }
+[data-theme=pixel] #nsub { padding-top: 4px; } [data-theme=pixel] #note button { height: 36px; line-height: 36px; background: #3a2d52; } [data-theme=pixel] #note button.over { background: #57457a; }
+[data-theme=pixel] #room, [data-theme=pixel] #room::after { position: absolute; image-rendering: pixelated; background: url(art/px-room.png) 0 0/172px 56px no-repeat, #4b3a66; }
+[data-theme=pixel] #room { display: block; right: 16px; top: 16px; width: 172px; height: 56px; }
+[data-theme=pixel] #room::after { content: ''; inset: 0; background: url(art/px-man.png) 74px 22px/16px 28px no-repeat, url(art/px-room-on.png) 0 0/172px 56px no-repeat, #f7d9a0; animation: lamp 1.6s ease-in-out .9s backwards; } @keyframes lamp { from { opacity: 0; } }
+[data-theme=pixel] #note.end #room::after { opacity: 0; animation: dusk 1.6s ease-in-out .9s backwards; } @keyframes dusk { from { opacity: 1; } }
+
+/* 稿纸：写上名字，再用红笔慢慢圈出来 */
+[data-theme=paper] #slip { padding: 12px 16px 12px 26px; font-size: 16px; line-height: 24px; background: var(--paper); }
+[data-theme=paper] #nname { font-size: 25px; line-height: 34px; padding: 6px 16px 8px; margin-left: -16px; } [data-theme=paper] #nname b { overflow: visible; }
+[data-theme=paper] #nname svg { display: block; position: absolute; left: -13px; top: -3px; width: calc(100% + 26px); height: calc(100% + 6px); overflow: visible; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; animation: ring 1s ease-in-out 1s backwards; } [data-theme=paper] #nname path { vector-effect: non-scaling-stroke; }
+[data-theme=paper] #note.end #nname svg { display: none; }

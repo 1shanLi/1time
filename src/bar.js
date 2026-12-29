@@ -59,6 +59,7 @@ function draw() {
 
 function report() {
   if (!g || !st) return;
+  if (note) return api.hit({ rect: noteRect(), open: true, pill: WID.to, pillH: T.pill, panel: T.w, full: T.head + T.tools + listFull() + T.row * 2 });
   const w = open ? T.w : WID.to, h = open ? fullH() : T.pill;
   const x = g.side === 'right' ? g.w - g.inset - w : g.inset, y = g.up ? g.h - g.pillV - h : g.pillV;
   api.hit({ rect: { x, y, w, h }, open, pill: WID.to, pillH: T.pill, panel: T.w, full: T.head + T.tools + listFull() + T.row * 2 });
@@ -121,7 +122,7 @@ function render() {
   const c = sum[cur.id] || 0, more = !rest && c - (now - Math.max(cur.s, d0)) >= 1000, s0 = Store.clock(cur.s);
   text(subEl, st.gap ? { apple: `${L('离开了', 'Away')} ${Store.clock(st.gap.s)} – ${Store.clock(st.gap.e)}`, paper: `${L('离开了', 'away')}\n${Store.clock(st.gap.s)}`, code: `${L('离开', 'away')} ${Store.clock(st.gap.s)}`, pixel: `${L('离开', 'Away')} ${Store.clock(st.gap.s)}` }[theme]
     : many ? { apple: L(`${s0} 起，同时做 ${on.size} 件`, `Since ${s0}, ${on.size} at once`), paper: L(`${s0}\n起`, `since\n${s0}`), code: L(`自 ${s0}`, `since ${s0}`), pixel: L(`${s0} 起`, `Since ${s0}`) }[theme]
-    : { apple: L(`${s0} 开始`, `Since ${s0}`) + (more ? L(`，今天共 ${Store.long(c)}`, `, ${Store.long(c)} today`) : ''), paper: L(`${s0}\n开始`, `since\n${s0}`), code: L(`自 ${s0}`, `since ${s0}`), pixel: L(`${s0} 起`, `Since ${s0}`) }[theme]);
+    : { apple: L(`${s0} 开始`, `Since ${s0}`) + (st.live[0].till ? L(`，到 ${Store.hm(st.live[0].till)} 停`, `, until ${Store.hm(st.live[0].till)}`) : more ? L(`，今天共 ${Store.long(c)}`, `, ${Store.long(c)} today`) : ''), paper: L(`${s0}\n开始`, `since\n${s0}`), code: L(`自 ${s0}`, `since ${s0}`), pixel: L(`${s0} 起`, `Since ${s0}`) }[theme]);
   if (T.big === 'dots' && (open || P.v > 0)) dots(big, ct, T.w - 36);
 
   if (open || P.v > 0) {
@@ -151,7 +152,7 @@ function applyTheme(t) {
 function setOver(v) {
   if (v === over) return;
   over = v;
-  document.querySelectorAll('#tools button, #picks button').forEach((b) => b.classList.toggle('over', b.dataset.go === v));
+  document.querySelectorAll('#tools button, #picks button, #note button').forEach((b) => b.classList.toggle('over', b.dataset.go === v));
   render();
 }
 // 悬停位置由主进程给出，这里换算成对应的行或按钮
@@ -203,11 +204,44 @@ function command(w) {
   hold = true; setOpen(false); api.openMain(w);
 }
 
+// ———— 到点提醒：小条自己展开成一张卡片，说清换成了什么，几秒后缩回去 ————
+const noteEl = $('note'), SHOW = 12e3; let note = null, noteH = 0, noteTimer = 0;
+const noteRect = () => ({ x: g.side === 'right' ? g.w - g.inset - T.w : g.inset, y: g.up ? g.h - g.pillV - noteH : g.pillV, w: T.w, h: noteH });
+// 从小条的大小慢慢长成整张卡片，或者反过来；光晕等卡片长开了才亮
+function grow(out) {
+  const y = noteH - T.pill, x = T.w - WID.to, r = ` round ${T.round[0]}px)`, right = g.side === 'right';
+  const go = (el, a) => el.animate(out ? a.reverse() : a, { duration: out ? 520 : 900, easing: out ? 'cubic-bezier(.5,0,.3,1)' : 'cubic-bezier(.3,.1,.1,1)', fill: out ? 'forwards' : 'none' });
+  const all = [go($('slip'), [{ clipPath: `inset(${g.up ? y : 0}px ${right ? 0 : x}px ${g.up ? 0 : y}px ${right ? x : 0}px` + r }, { clipPath: 'inset(0px 0px 0px 0px' + r }]), go($('glow'), [{ opacity: 0 }, { opacity: 0, offset: 0.85 }, { opacity: 0.35 }]), go(noteEl, [{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }])];
+  return { done: (f) => { all[2].onfinish = () => { f(); for (const a of all) a.cancel(); }; } };
+}
+function notice(v) {
+  clearTimeout(noteTimer);
+  if (open || press || adding || !g || !st) { noteTimer = setTimeout(notice, 400, v); return; } // 正在用面板，等收起来再说
+  const first = !note, at = Store.hm(v.t), to = v.till && Store.hm(v.till), px = theme === 'pixel'; // 像素字大，说短一点
+  note = v; noteEl.hidden = false; noteEl.className = `k${v.color} ${v.kind} ${g.up ? 'up' : 'down'}`;
+  text($('ntop'), v.kind === 'past' ? L('你不在的时候', px ? 'While away' : 'While you were away') : v.kind === 'end' ? L('先到这里吧', px ? 'Time to stop' : 'That’s it for now') : L(px ? `${at} 到了` : `${at}，该换一件事了`, `${at}, time for`));
+  $('nname').innerHTML = `<b><span></span>${CIRCLE}</b>`; $('nname').firstChild.firstChild.textContent = v.name;
+  text($('nsub'), { start: !to ? L('帮你换好了', px ? 'Switched' : 'Switched for you') : L(`帮你换好了，到 ${to}`, px ? `Until ${to}` : `Switched for you, until ${to}`), end: px ? L('歇一会儿', 'Take a break') : L(`${at} 到了，歇一会儿`, `It’s ${at}, take a break`), past: px ? `${at} – ${to}` : L(`按安排帮你记好了，${at} – ${to}`, `Logged for you, ${at} – ${to}`) }[v.kind]);
+  const b = noteEl.querySelector('button'); text(b, { start: L('先不换', 'Not yet'), end: L('再做一会儿', 'A bit longer'), past: L('撤销', 'Undo') }[v.kind]); b.hidden = st.rev !== v.rev;
+  noteEl.style.width = T.w + 'px'; Object.assign(noteEl.style, { [g.side]: g.inset + 'px', [g.side === 'right' ? 'left' : 'right']: 'auto', [g.up ? 'bottom' : 'top']: g.pillV + 'px', [g.up ? 'top' : 'bottom']: 'auto' });
+  noteH = noteEl.offsetHeight; document.body.classList.add('noting');
+  if (first && !still.matches) grow();
+  setOver(null); report(); noteTimer = setTimeout(unnotice, SHOW);
+}
+function unnotice() {
+  clearTimeout(noteTimer); if (!note) return;
+  note = null; hold = m.inside; setOver(null); // 鼠标还停在这里时，不要紧接着又弹出面板
+  const end = () => { if (note) return; noteEl.hidden = true; document.body.classList.remove('noting'); report(); api.tell('noted'); };
+  if (still.matches) end(); else { document.body.classList.add('closing'); grow(true).done(() => { document.body.classList.remove('closing'); end(); }); }
+}
+api.on('note', notice);
+
 const stay = () => { grace = 900; }; // 点完面板留着，好接着点别的；手滑出去一下也不马上收，鼠标移开才收
 function leave() { clearTimeout(timer); timer = setTimeout(() => { if (!adding) setOpen(false); }, grace); grace = 160; }
 api.on('mouse', (v) => {
   m = v;
   if (press) return;
+  if (note) { clearTimeout(noteTimer); setOver(v.inside && what(v.x, v.y) === 'skip' ? 'skip' : null); if (!v.inside) noteTimer = setTimeout(unnotice, 3000); return; } // 鼠标在上面就一直留着
   if (!v.inside) { hold = false; setOver(null); clearTimeout(timer); if (open && !adding) leave(); return; }
   if (open) { clearTimeout(timer); if (!hold) setOver(what(v.x, v.y)); return; }
   if (!hold) { clearTimeout(timer); timer = setTimeout(() => m.inside && !press && !hold && setOpen(true), 30); }
@@ -215,11 +249,12 @@ api.on('mouse', (v) => {
 
 addEventListener('pointerdown', (e) => {
   if (e.button || e.target.tagName === 'INPUT') return;
+  if (note) { const w = what(e.clientX, e.clientY), { rev } = note; if (w === 'skip') api.act('skip', rev); return unnotice(); }
   press = { x: e.screenX, y: e.screenY, drag: false, open };
   card.setPointerCapture(e.pointerId);
 });
 addEventListener('pointermove', (e) => {
-  if (!press && open && !hold && m.inside) setOver(what(e.clientX, e.clientY)); // 系统给了移动事件就直接用，不等主进程转告
+  if (!press && !note && open && !hold && m.inside) setOver(what(e.clientX, e.clientY)); // 系统给了移动事件就直接用，不等主进程转告
   if (!press || press.drag || adding) return;
   if (Math.hypot(e.screenX - press.x, e.screenY - press.y) > 5) {
     press.drag = true; clearTimeout(timer);
@@ -245,10 +280,10 @@ addEventListener('wheel', (e) => { if (open) { scroll = Math.max(0, Math.min(lis
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 let first = true;
-api.on('layout', (v) => { g = v; if (st) { render(); size(); draw(); if (!v.dragging) report(); } });
+api.on('layout', (v) => { g = v; if (note) Object.assign(noteEl.style, { [g.side]: g.inset + 'px', [g.side === 'right' ? 'left' : 'right']: 'auto', [g.up ? 'bottom' : 'top']: g.pillV + 'px', [g.up ? 'top' : 'bottom']: 'auto' }); if (st) { render(); size(); draw(); if (!v.dragging) report(); } });
 api.on('away', (v) => document.body.classList.toggle('away', v)); // 日历在最前面又被小条压住时，小条先让开
 api.on('state', (v) => {
-  const n = rows.length; st = v; render();
+  const n = rows.length; st = v; render(); if (note && st.rev !== note.rev) noteEl.querySelector('button').hidden = true; // 又改过别的，就不能只退这一步了
   if (first && g) { first = false; WID.v = WID.to; report(); }
   if (n !== rows.length) { size(); report(); }
   go();

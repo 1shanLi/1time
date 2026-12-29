@@ -21,6 +21,10 @@ away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-83)),$((B-10-6
 cliclick c:.; sleep 1; cliclick t:hello; sleep 0.5; shot 05-typing; cliclick kp:return; sleep 0.4; cliclick t:second kp:return; sleep 0.5; cliclick kp:esc; sleep 0.5; node test/show.js $D 连加两件; echo "打字后前台：$(front)"
 away
 for t in code pixel paper; do pkill -x 1time; sleep 1; node test/sample.js $D $t; ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; sleep 3; cliclick m:$((X-150)),$((Y-150)) w:100 m:$X,$Y; sleep 1; shot 06-$t; away; done
+# 安排到点：自动换过去、弹出提醒，点“先不换”退回原来那件
+pkill -x 1time; sleep 1; PLAN_IN=25 node test/sample.js $D apple; T1=$(($(date +%s)+25)); ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; while [ $(date +%s) -lt $((T1+3)) ]; do sleep 0.5; done; shot 06-plan; node test/show.js $D 到点自动换 a1 || BAD=1; echo "提醒时前台：$(front)"
+cliclick m:$((R-49)),$((B-39)) w:300 c:.; sleep 1; node test/show.js $D 点不换 a3 || BAD=1; away
+pkill -x 1time; sleep 1; node test/sample.js $D paper; ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; sleep 3
 # 拖到左上角
 cliclick m:$((X-150)),$((Y-150)) w:120 m:$X,$((Y-6)) w:70 dd:$X,$((Y-6)); for i in $(seq 1 12); do cliclick dm:$((X-(X-120)*i/12)),$((Y-(Y-60)*i/12)); done; cliclick du:120,60; sleep 1; node test/show.js $D 拖到左上; shot 07-dragged; cliclick m:300,400 w:200 m:$(node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/1time-data/data.json")).prefs;console.log((p.dx+60)+","+(p.dy+30+20))'); sleep 1; shot 08-topleft; away
 pkill -x 1time; sleep 1

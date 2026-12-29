@@ -3,6 +3,7 @@
 // 1. 不同的事可以同时做，各记各的；同一件事自己不会重叠，重叠或相接就并成一段。
 // 2. “空闲”就是什么都没在做，只填别的事没占的地方，永远不会盖掉记录。
 // 3. live 是正在做的几件（按开始先后），至少有一项；什么都没做时只有空闲。
+// 4. plans 是还没到时间的安排，不算记录。到点由 beat 换过去，开始后 live 里带着 till，到 till 就停下。
 // 每个操作只管增减，最后统一由 _tidy 整理成符合上面规则的样子。
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -35,6 +36,14 @@
     return out;
   };
 
+  // [s, e) 里没被占着的几截
+  const free = (list, s, e) => {
+    const out = []; let t = s;
+    for (const [a, z] of union(list)) { if (z <= t) continue; if (a >= e) break; if (a > t) out.push([t, a]); t = z; }
+    if (t < e) out.push([t, e]);
+    return out;
+  };
+
   class Store {
     constructor(data, now, seed) {
       if (data && data.activities) {
@@ -52,6 +61,7 @@
       }
       this.undoStack = []; this.rev = 0; // rev：记录改过几次
       if (!this.d.sessions) this.d.sessions = [];
+      this.d.plans = (this.d.plans || []).filter((p) => p.e > p.s && this.activity(p.id)); this.note = null; // note：到点做了什么，由 host 拿去提醒
       for (const a of this.d.activities) if (a.color == null) a.color = a.id === IDLE ? 0 : this._freeColor();
       if (!this.d.activities.some((a) => a.id === IDLE)) this.d.activities.push({ id: IDLE, name: '空闲' });
       if (!this.d.live) { this.d.live = this.d.current ? [this.d.current] : []; delete this.d.current; } // 旧版同一时间只有一件
@@ -73,33 +83,103 @@
 
     snap() {
       this.rev++;
-      this.undoStack.push(JSON.stringify([this.d.sessions, this.d.live, this.d.gap]));
+      this.undoStack.push(JSON.stringify([this.d.sessions, this.d.live, this.d.gap, this.d.plans]));
       if (this.undoStack.length > 60) this.undoStack.shift();
     }
-    undo() {
+    undo(now = this.d.seen) {
       const s = this.undoStack.pop();
       if (!s) return false;
       this.rev++;
-      [this.d.sessions, this.d.live, this.d.gap] = JSON.parse(s);
+      [this.d.sessions, this.d.live, this.d.gap, this.d.plans] = JSON.parse(s);
+      // 退回去以后，已经过了点的不能马上又触发一遍
+      this.d.plans = this.d.plans.filter((p) => p.s > now);
+      for (const c of this.d.live) if (c.till <= now) delete c.till;
       return true;
     }
 
     doing(id) { return this.d.live.some((v) => v.id === id); }
 
-    // 每半分钟调用一次，也在启动和唤醒时调用。返回 true 表示发现了一段离开。
+    // 每半分钟调用一次，也在启动、唤醒和安排到点时调用。返回 true 表示有变化：发现了一段离开，或者有安排到点。
     beat(now) {
-      const d = this.d;
-      const last = d.seen;
+      const d = this.d, last = d.seen, away = now - last >= AWAY && !this.doing(IDLE); // 本来就空闲，整段仍算空闲，不打扰
+      const due = d.plans.filter((p) => p.s <= now), held = d.live.filter((c) => c.till > last), ends = d.live.some((c) => c.till <= now);
+      let from = last;
       d.seen = now;
-      if (now - last < AWAY || this.doing(IDLE)) return false; // 本来就空闲，整段仍算空闲，不打扰
-      // 离开后的短暂唤醒（合盖时系统会自己醒几秒）不算回来过
-      if (d.gap && last - d.gap.e < AWAY && d.live.every((c) => c.s === d.gap.e)) d.gap.e = now;
-      else {
-        for (const c of d.live) this._end(c, last);
-        d.gap = { s: last, e: now };
+      if (!away && !due.length && !ends) return false;
+      d.plans = d.plans.filter((p) => p.s > now);
+      if (away) {
+        // 离开后的短暂唤醒（合盖时系统会自己醒几秒）不算回来过
+        if (d.gap && last - d.gap.e < AWAY && d.live.every((c) => c.s === d.gap.e)) { from = d.gap.s; d.gap.e = now; }
+        else {
+          for (const c of d.live) this._end(c, last);
+          d.gap = { s: last, e: now };
+        }
+        d.live = d.live.map((c) => ({ id: c.id, s: now }));
+        this._tidy(now);
+        if (!due.length && !held.length) return true;
       }
-      d.live = d.live.map((c) => ({ id: c.id, s: now }));
+      if (due.length || ends) this.snap(); // 撤销就退回到“没有这个安排”的样子
+      // 离开时有安排的，按安排记；只问剩下没着落的那几截
+      if (away) { d.live = held.length ? held : [{ id: IDLE, s: last }]; d.gap = null; }
+      this._run(due.sort((a, b) => a.s - b.s), now);
+      if (away) {
+        const rest = free(all(d, now), from, now).filter(([s, e]) => e - s >= AWAY);
+        if (rest.length) d.gap = { s: rest[0][0], e: rest[rest.length - 1][1] };
+      }
       this._tidy(now);
+      return true;
+    }
+
+    // 从早到晚，把到了点的安排一个个走完
+    _run(due, now) {
+      const d = this.d, was = d.live.map((c) => c.id), began = [], over = [];
+      for (;;) {
+        const t = Math.min(...d.live.map((c) => c.till ?? Infinity), due.length ? due[0].s : Infinity);
+        if (t > now) break;
+        const go = []; while (due.length && due[0].s <= t) go.push(due.shift());
+        // 到点换过去，手动开始的都停下；也是排好、还没到结束时间的留着，因为安排重叠就是要同时做
+        const next = go.map((p) => { const c = d.live.find((v) => v.id === p.id); return { id: p.id, s: c ? c.s : t, till: Math.max(p.e, (c && c.till) || 0) }; });
+        const keep = d.live.filter((c) => !next.some((v) => v.id === c.id) && !(c.till <= t) && (!go.length || c.till > t));
+        for (const c of d.live) if (!keep.includes(c) && !next.some((v) => v.id === c.id)) { this._end(c, t); if (c.till <= t) over.push({ id: c.id, t }); }
+        d.live = keep.concat(next); if (!d.live.length) d.live = [{ id: IDLE, s: t }];
+        began.push(...go);
+      }
+      const ids = (l) => [...new Set(l.map((v) => v.id))], on = began.filter((p) => d.live.some((c) => c.id === p.id && c.till > now)), top = on.length && on[on.length - 1].s;
+      if (on.length) { const l = on.filter((p) => p.s === top); if (was.length > 1 || was[0] !== l[0].id || l.length > 1) this.note = { kind: 'start', ids: ids(l), t: top, till: l.length > 1 ? null : l[0].e }; } // 本来就只在做这件，不用提醒
+      else if (began.length) this.note = { kind: 'past', ids: ids(began), t: began[0].s, till: Math.max(...began.map((p) => p.e)) };
+      else if (over.length) { const t = over[over.length - 1].t; this.note = { kind: 'end', ids: ids(over.filter((v) => v.t === t)), t }; }
+      if (this.note) this.note.rev = this.rev;
+    }
+    // 下一次要动的时间
+    next() { const t = Math.min(...this.d.plans.map((p) => p.s), ...this.d.live.map((c) => c.till ?? Infinity)); return t < Infinity ? t : null; }
+
+    // 安排以后的一段。同一件事的几段安排相接就并起来；不同的事重叠就是到时候同时做
+    plan(s, e, id, now) {
+      s = Math.max(s, now);
+      if (!(e - s >= MIN) || !this.activity(id) || id === IDLE) return false;
+      this.snap(); this._plans({ id, s, e });
+      return true;
+    }
+    // 改安排：换时间，或者换成另一件事
+    replan(id, s, to, ns, ne, now) {
+      const p = this.d.plans.find((v) => v.id === id && v.s === s);
+      ns = Math.max(ns, now);
+      if (!p || !this.activity(to) || to === IDLE || !(ne - ns >= MIN) || (to === id && ns === s && ne === p.e)) return false;
+      this.snap(); this.d.plans = this.d.plans.filter((v) => v !== p); this._plans({ id: to, s: ns, e: ne });
+      return true;
+    }
+    unplan(id, s) {
+      const p = this.d.plans.find((v) => v.id === id && v.s === s);
+      if (!p) return false;
+      this.snap(); this.d.plans = this.d.plans.filter((v) => v !== p);
+      return true;
+    }
+    _plans(p) { const d = this.d; d.plans = d.plans.filter((v) => v.id !== p.id).concat(merge(d.plans.filter((v) => v.id === p.id).concat(p))).sort((a, b) => a.s - b.s || a.e - b.e); }
+    // 正在做的这件到几点停；t 为空就是不自动停
+    until(id, t, now) {
+      const c = this.d.live.find((v) => v.id === id);
+      if (!c || id === IDLE || (t != null && !(t - now >= 1000)) || (c.till ?? null) === t) return false;
+      this.snap(); if (t == null) delete c.till; else c.till = t;
       return true;
     }
 
@@ -140,7 +220,7 @@
       const g = this.d.gap;
       if (!g || !this.activity(id)) return false;
       this.snap();
-      this.d.sessions.push({ id, s: g.s, e: g.e });
+      for (const [s, e] of free(all(this.d, now), g.s, g.e)) this.d.sessions.push({ id, s, e }); // 离开时按安排记下的不动
       this.d.gap = null;
       this._tidy(now);
       return true;
@@ -186,7 +266,7 @@
       if (!keep) { if (f.live) d.live = d.live.filter((v) => v !== f.x); else d.sessions = d.sessions.filter((v) => v !== f.x); }
       if (f.live && to !== IDLE) {
         const c = d.live.find((v) => v.id === to);
-        if (c) c.s = Math.min(c.s, s); else d.live.push({ id: to, s });
+        if (c) c.s = Math.min(c.s, s); else d.live.push({ id: to, s, ...(f.x.till && !keep ? { till: f.x.till } : {}) });
       } else d.sessions.push({ id: to, s, e: f.live ? now : f.x.e });
       this._tidy(now);
       return true;
@@ -219,7 +299,7 @@
       for (const v of d.sessions) by.has(v.id) ? by.get(v.id).push(v) : by.set(v.id, [v]);
       for (const [id, l] of by) by.set(id, merge(l));
       const join = (c) => { const l = by.get(c.id) || []; while (l.length && c.s - l[l.length - 1].e < TOUCH) c.s = Math.min(c.s, l.pop().s); return c; };
-      const busy = d.live.filter((v) => v.id !== IDLE).map((c) => join({ id: c.id, s: c.s })).sort((a, b) => a.s - b.s);
+      const busy = d.live.filter((v) => v.id !== IDLE).map((c) => join({ id: c.id, s: c.s, ...(c.till ? { till: c.till } : {}) })).sort((a, b) => a.s - b.s);
       const cover = union([...by.values()].flat().concat(busy.map((c) => ({ id: c.id, s: c.s, e: Infinity }))));
       const rest = busy.length ? null : { id: IDLE, s: (d.live.find((v) => v.id === IDLE) || { s: now }).s }, idle = by.get(IDLE) || [];
       if (rest && cover.length && cover[cover.length - 1][1] > rest.s) { const t = cover[cover.length - 1][1]; idle.push({ id: IDLE, s: rest.s, e: t }); rest.s = t; }
@@ -264,6 +344,7 @@
       const a = this.activity(id);
       if (!a || id === IDLE) return false;
       if (this.doing(id)) this.toggle(id, now);
+      this.d.plans = this.d.plans.filter((p) => p.id !== id);
       a.archived = true;
       return true;
     }
@@ -374,5 +455,5 @@
     }
     return out;
   };
-  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, real, weigh, together, runs, since, lanes, title });
+  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, free, real, weigh, together, runs, since, lanes, title });
 });

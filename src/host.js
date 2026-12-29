@@ -16,7 +16,7 @@ function applyLang() {
   document.getElementById('picks')?.replaceChildren(); // 风格名下次打开时按新语言重建
   return invoke('set_lang', { lang, pick });
 }
-const snapshot = () => ({ lang, activities: store.d.activities, sessions: store.d.sessions, live: store.d.live, gap: store.d.gap, theme: themeNow(), rev: store.rev });
+const snapshot = () => ({ lang, activities: store.d.activities, sessions: store.d.sessions, live: store.d.live, plans: store.d.plans, gap: store.d.gap, theme: themeNow(), rev: store.rev });
 function push() {
   const s = snapshot(); api.tell('state', s); if (mainReady) emit('state', s);
   invoke('tray_sync', { name: Store.title(store.d), theme: themeNow(), shown: !prefs().hidden });
@@ -35,16 +35,35 @@ const ACTIONS = {
   archive: (now, id) => store.archive(id, now),
   restore: (now, id) => store.restore(id),
   reorder: (now, ids) => store.reorder(ids),
-  undo: () => store.undo(),
+  plan: (now, s, e, id) => store.plan(s, e, id, now),
+  replan: (now, id, s, to, a, b) => store.replan(id, s, to, a, b, now),
+  unplan: (now, id, s) => store.unplan(id, s),
+  until: (now, id, t) => store.until(id, t, now),
+  undo: (now) => store.undo(now),
+  skip: (now, rev) => store.rev === rev && store.undo(now), // 提醒里的“先不换”：之后又改过别的，就不能再退
   theme: (now, t) => { if (!THEMES[t]) return false; prefs().theme = t; invoke('main_tone', { title: TONE[t] }); return true; },
 };
 function run(name, args) {
   if (!Object.hasOwn(ACTIONS, name)) return false;
   const now = Date.now(); store.beat(now);
   const r = ACTIONS[name](now, ...args);
-  push(); saveSoon(); return r;
+  push(); saveSoon(); arm(); return r;
 }
-function tick() { if (store.beat(Date.now())) push(); saveNow(); }
+function tick() { if (store.beat(Date.now())) push(); saveNow(); arm(); }
+
+// —— 安排：对准下一个时间点醒来；每半分钟的 tick 兜底，电脑睡过去也不会漏 ——
+let alarm = 0, live = false; // live：小条已经露面，可以提醒了
+function arm() {
+  clearTimeout(alarm); const t = store.next();
+  if (t) alarm = setTimeout(tick, Math.max(0, Math.min(t - Date.now() + 5, 6e5)));
+  if (store.note && live) { const n = store.note; store.note = null; remind({ ...n, name: n.ids.map((id) => store.activity(id).name).join(' + '), color: store.activity(n.ids[0]).color }); }
+}
+function remind(n) {
+  if (mainReady && document.body.classList.contains('away')) return emit('note', n); // 日历正挡着小条，就在日历里说
+  if (prefs().hidden) invoke('bar_show', { on: true }); // 平时藏着的，提醒时出来一下
+  api.tell('note', n);
+}
+api.on('noted', () => { if (prefs().hidden) invoke('bar_show', { on: false }); });
 
 async function openMain(view) {
   view = ['cal', 'add'].includes(view) ? view : null;
@@ -79,5 +98,6 @@ const MENU = {
   await invoke('bar_place', { place: place() });
   push(); saveNow();
   if (!prefs().hidden) setTimeout(() => invoke('bar_show', { on: true }), 120); // 等第一帧画好再露面
+  setTimeout(() => { live = true; arm(); }, 1200);
   if (!text || (await invoke('open_at_start'))) openMain();
 })();

@@ -174,3 +174,57 @@ test('记录每改一次 rev 就变，撤销也算；没改成就不变', () => 
   s.switchTo('a1', at(0)); r.push(s.rev); s.switchTo('a1', at(1)); r.push(s.rev); s.toggle('a2', at(2)); r.push(s.rev); s.undo(); r.push(s.rev);
   eq(r, [0, 1, 1, 2, 3]); eq(lives(s), [['a1', 0]]);
 });
+
+// —— 安排：到点自动切换 ——
+const assert = require('node:assert').strict;
+const planned = (...plans) => { const s = new Store(null, 0, ['甲', '乙', '丙']); s.switchTo('a1', 0); for (const [id, a, z] of plans) assert.ok(s.plan(a * M, z * M, id, 0)); return s; };
+const walk = (s, a, z) => { const notes = []; for (let t = a; t <= z; t += 0.5) { s.beat(t * M); if (s.note) { notes.push(s.note); s.note = null; } } return notes; };
+const list = (s, id) => s.d.sessions.filter((v) => v.id === id).map((v) => [v.s / M, v.e / M]);
+
+test('安排没到点不算记录，到点换过去，到结束时间停下', () => {
+  const s = planned(['a2', 30, 60]);
+  assert.equal(s.next(), 30 * M);
+  walk(s, 1, 29); assert.deepEqual(list(s, 'a2'), []); assert.equal(Store.totals(s.d, 0, 999 * M, 29 * M).a2, undefined);
+  const n = walk(s, 29.5, 70);
+  assert.deepEqual(n.map((v) => [v.kind, v.ids, v.t / M]), [['start', ['a2'], 30], ['end', ['a2'], 60]]);
+  assert.deepEqual(list(s, 'a1'), [[0, 30]]); assert.deepEqual(list(s, 'a2'), [[30, 60]]);
+  assert.deepEqual(s.d.live.map((c) => c.id), ['idle']); assert.equal(s.next(), null);
+});
+test('晚几秒才处理，时间仍按安排的整点算', () => { const s = planned(['a2', 30, 60]); walk(s, 1, 29.5); s.beat(30 * M + 7000); assert.equal(s.d.live[0].s, 30 * M); });
+test('挨着的两个安排直接换，重叠的两个安排同时做', () => {
+  const s = planned(['a2', 30, 60], ['a3', 60, 90]);
+  assert.deepEqual(walk(s, 1, 95).map((v) => [v.kind, v.ids[0], v.t / M]), [['start', 'a2', 30], ['start', 'a3', 60], ['end', 'a3', 90]]);
+  const o = planned(['a2', 30, 60], ['a3', 45, 90]); walk(o, 1, 50);
+  assert.deepEqual(o.d.live.map((c) => c.id), ['a2', 'a3']); walk(o, 50, 70); assert.deepEqual(o.d.live.map((c) => c.id), ['a3']);
+  assert.deepEqual(list(o, 'a2'), [[30, 60]]);
+});
+test('先不换：退回原来那件，中间不断，也不会又触发', () => {
+  const s = planned(['a2', 30, 60]); walk(s, 1, 30); assert.equal(s.d.live[0].id, 'a2');
+  assert.ok(s.undo(30.2 * M)); assert.equal(s.beat(30.5 * M), false);
+  assert.deepEqual(s.d.live, [{ id: 'a1', s: 0 }]); assert.deepEqual(s.d.plans, []);
+  s.undo(31 * M); assert.deepEqual(s.d.plans, []); // 再往前撤，过了点的安排也不回来
+});
+test('继续做：撤销到点停下，接着原来的记', () => {
+  const s = planned(['a2', 30, 60]); walk(s, 1, 60); assert.equal(s.d.live[0].id, 'idle');
+  s.undo(60.2 * M); walk(s, 60.5, 80); assert.deepEqual(s.d.live, [{ id: 'a2', s: 30 * M }]);
+});
+test('手动换掉以后，到了结束时间不会再停别的', () => { const s = planned(['a2', 30, 60]); walk(s, 1, 40); s.switchTo('a3', 40 * M); assert.deepEqual(walk(s, 40.5, 70), []); assert.equal(s.d.live[0].id, 'a3'); });
+test('已经在做这件，到点不打扰，只记下结束时间', () => { const s = planned(['a1', 30, 60]); assert.deepEqual(walk(s, 1, 50), []); assert.deepEqual(s.d.live, [{ id: 'a1', s: 0, till: 60 * M }]); assert.equal(walk(s, 50.5, 61)[0].kind, 'end'); });
+test('离开时错过的安排照样记，剩下的才问', () => {
+  const s = planned(['a2', 30, 60]); walk(s, 1, 10); s.beat(100 * M);
+  assert.equal(s.note.kind, 'past'); assert.deepEqual(list(s, 'a1'), [[0, 10]]); assert.deepEqual(list(s, 'a2'), [[30, 60]]);
+  assert.deepEqual(s.d.gap, { s: 10 * M, e: 100 * M });
+  s.answerGap('a3', 100 * M); assert.deepEqual(list(s, 'a3'), [[10, 30], [60, 100]]); assert.deepEqual(list(s, 'a2'), [[30, 60]]);
+});
+test('离开时错过的安排撤销后，整段都来问', () => { const s = planned(['a2', 30, 60]); walk(s, 1, 10); s.beat(100 * M); s.undo(100 * M); assert.deepEqual(list(s, 'a2'), []); assert.deepEqual(s.d.gap, { s: 10 * M, e: 100 * M }); assert.deepEqual(s.d.live, [{ id: 'a1', s: 100 * M }]); });
+test('安排的会开到一半合上电脑，回来还在时间里就接着记，不问', () => { const s = planned(['a2', 30, 60]); walk(s, 1, 35); s.beat(50 * M); assert.equal(s.d.gap, null); assert.deepEqual(s.d.live, [{ id: 'a2', s: 30 * M, till: 60 * M }]); });
+test('改、换、取消安排，都能撤销', () => {
+  const s = planned(['a2', 30, 60]);
+  assert.ok(s.replan('a2', 30 * M, 'a2', 40 * M, 70 * M, 0)); assert.ok(s.replan('a2', 40 * M, 'a3', 40 * M, 70 * M, 0)); assert.deepEqual(s.d.plans, [{ id: 'a3', s: 40 * M, e: 70 * M }]);
+  assert.ok(s.unplan('a3', 40 * M)); assert.deepEqual(s.d.plans, []); s.undo(1); s.undo(1); s.undo(1); assert.deepEqual(s.d.plans, [{ id: 'a2', s: 30 * M, e: 60 * M }]);
+  assert.equal(s.plan(5 * M, 9 * M, 'idle', 0), false); assert.equal(s.plan(5 * M, 9 * M, 'a2', 20 * M), false);
+  s.plan(60 * M, 80 * M, 'a2', 0); assert.equal(s.d.plans.length, 1); // 接着的并成一段
+  s.archive('a2', 1); assert.deepEqual(s.d.plans, []);
+});
+test('正在做的可以改几点停，或者不停', () => { const s = planned(['a2', 30, 60]); walk(s, 1, 40); assert.ok(s.until('a2', 50 * M, 40 * M)); walk(s, 40.5, 51); assert.deepEqual(list(s, 'a2'), [[30, 50]]); const o = planned(['a2', 30, 60]); walk(o, 1, 40); assert.ok(o.until('a2', null, 40 * M)); assert.deepEqual(walk(o, 40.5, 80), []); });
+test('旧记录没有安排，照样打开', () => { const s = new Store({ activities: [{ id: 'a1', name: '甲', color: 1 }], sessions: [], live: [{ id: 'a1', s: 0 }], seen: 0 }, 1000); assert.deepEqual(s.d.plans, []); assert.equal(s.beat(2000), false); });

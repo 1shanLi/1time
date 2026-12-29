@@ -91,3 +91,10 @@
  [data-theme=pixel] .act.is .j { color: #8a4a2e; } [data-theme=pixel] .act .j { color: #e2d6f2; }
 [data-theme=paper] #brief { padding-top: 6px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
 @media (max-height: 720px) { [data-theme=pixel] .act { min-height: 36px; padding: 6px 10px; } }
+
+/* —— 安排（四种风格一样：虚线框，不填色）—— */
+[data-theme] .b.plan { background: color-mix(in srgb, var(--c) 6%, var(--paper)); color: var(--ink); border: 1.5px dashed var(--c); box-shadow: none; }
+[data-theme] .b.plan .x { padding-top: 1px; } [data-theme] .b.plan.low .x { padding-top: 0; } [data-theme] .b.plan.slim .x { margin-top: -2px; } [data-theme] .b.plan .nm { color: var(--ink); } [data-theme] .b.plan .r { color: var(--mid); opacity: 1; }
+[data-theme] .b.plan.on { background: color-mix(in srgb, var(--c) 16%, var(--paper)); }
+[data-theme] .b.plan.run { border-top: 0; } [data-theme=apple] .b.plan.run { border-radius: 0 0 7px 7px; }
+[data-theme] .b.plan.tiny { border-width: 1px; }

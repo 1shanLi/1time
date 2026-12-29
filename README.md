@@ -78,7 +78,7 @@ There's no list to plan in advance. When something new comes up, click `＋`, ty
 
 ### Step away, fill it in later
 
-You go to a meeting or to lunch and close the laptop, and time keeps moving. If the computer was asleep or off for more than 10 minutes, the bar asks “What were you doing?” when you're back. One click fills the gap. It won't guess for you, and it won't quietly add that time to whatever you did before.
+You go to a meeting or to lunch and close the laptop, and time keeps moving. If the computer was asleep or off for more than 10 minutes, the bar asks “What were you doing?” when you're back. One click fills the gap. It won't guess for you, and it won't quietly add that time to whatever you did before. If you had something planned for that time, it's logged as planned instead.
 
 <img src="docs/back-en.webp" width="100%" alt="Back at the computer, the bar asks what you were doing, and clicking Meetings fills in the time away">
 
@@ -97,7 +97,7 @@ From left to right:
 
 ## Calendar
 
-The bar is for now; the calendar is for what's behind you. Open it and the whole day, midnight to midnight, is on one page with no scrolling. Weeks and months fit on one page too.
+The bar is for now; the calendar is for what's behind you, and for planning what's next. Open it and the whole day, midnight to midnight, is on one page with no scrolling. Weeks and months fit on one page too.
 
 Records are never perfect, so fixing them has to be fast: drag an edge to change the time, drag across an empty spot to add an entry, or click an entry to change what it was. Made a mistake? One click to undo.
 
@@ -105,6 +105,12 @@ Records are never perfect, so fixing them has to be fast: drag an edge to change
   <source media="(prefers-color-scheme: dark)" srcset="docs/calendar-dark-en.webp">
   <img src="docs/calendar-en.webp" width="100%" alt="A meeting is dragged longer, a workout is added by dragging across an empty spot and then undone, followed by the week, month and stats pages">
 </picture>
+
+### Plan it, and it switches by itself
+
+Drag across a time that hasn't come yet, today or any later day, and pick something. That's a plan. Plans are drawn as dashed boxes and don't count until they happen.
+
+When the time comes, 1time switches for you. The bar in the corner slowly opens into a softly glowing card and tells you what's on now. Click “Not yet” and it's as if nothing happened. It stops at the end time by itself; if you're not done, click “A bit longer”. It never takes focus from what you're typing.
 
 ## Stats
 
@@ -172,6 +178,7 @@ npm run dist       # package it
 - Records are exact to the second but shown in minutes. Hover over an entry to see the seconds.
 - Switch again within 3 seconds and it's treated as a misclick. Nothing is logged.
 - Idle time isn't drawn or counted. If you were idle when you left, it won't ask when you're back.
+- When a plan starts, anything you started by hand stops. Plans that overlap run at once. If the computer was closed at the time, the plan is filled in when you're back, and you can undo it.
 - Taking something off the list keeps its history.
 
 </details>

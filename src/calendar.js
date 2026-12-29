@@ -46,7 +46,10 @@ function drawGrid(src) {
   const days = [], cols = [];
   // 空白就是空闲，不画；不到一分钟的误点也不画，放大到看得清时才出现
   const list = Store.runs(Store.all(data, now).filter((v) => v.e > a - DAY && v.s < z && v.id !== IDLE)).filter((v) => v.e > a && (v.live || v.e - v.s >= MIN || ((v.e - v.s) / 36e5) * HOUR >= 1));
-  if (data.gap) list.push({ ask: true, s: data.gap.s, e: data.gap.e });
+  if (data.gap) for (const [s, e] of Store.free(Store.all(data, now), data.gap.s, data.gap.e)) if (e - s >= MIN) list.push({ ask: true, s, e });
+  // 安排：还没到的，和正在做的这件剩下的那截（run）
+  for (const p of data.plans) if (p.e > a && p.s < z) list.push({ ...p, plan: true });
+  for (const v of data.live) if (v.till > now && v.till > a && now < z) list.push({ id: v.id, s: now, e: v.till, plan: true, run: true });
   const each = Array.from({ length: n }, (_, i) => cut(addDays(a, i), addDays(a, i + 1), now, data)), most = Math.max(1, ...each.map(Store.real));
   for (let i = 0; i < n; i++) {
     const day = addDays(a, i), end = addDays(day, 1), sum = Store.real(each[i]);
@@ -54,7 +57,7 @@ function drawGrid(src) {
     h.dataset.day = day; days.push(h);
     const c = el('div', 'col' + (day === today && n > 1 ? ' is' : '')); c.dataset.day = day;
     const row = Store.lanes(list.filter((x) => x.e > day && x.s < end)).sort((p, q) => p.at - q.at); // 靠右的叠在上面
-    const small = view === 'day' ? row.filter((v) => high(v, day) < LINE && (v.ask || v.e - v.s >= MIN) && (!only || v.ask || v.id === only)) : [];
+    const small = view === 'day' ? row.filter((v) => !v.run && high(v, day) < LINE && (v.ask || v.e - v.s >= MIN) && (!only || v.ask || v.id === only)) : [];
     const gut = small.length ? Math.round(Math.min(250, $('cols').clientWidth * 0.36)) : 0;
     for (const v of row) c.append(block(v, day, end, row, gut));
     if (gut) c.append(...sides(small, day, gut));
@@ -84,14 +87,14 @@ function sides(list, day, gut) {
   const lines = el('div', 'lines'); lines.style.width = gut + 'px';
   lines.innerHTML = `<svg width="24" height="${H}">${l.map((v, i) => `<path class="${v.ask ? 'k0' : K(v.id)}" d="M0 ${mid(v)}L20 ${ys[i] + LH / 2}"/>`).join('')}</svg>`;
   return [lines, ...l.map((v, i) => {
-    const b = el('button', `side ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}`, el('span', 'num', hm(v.s)), el('span', 'nm', v.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(v.id)), el('span', 'r num', long(v.e - v.s)));
+    const b = el('button', `side ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${v.plan ? ' plan' : ''}`, el('span', 'num', hm(v.s)), el('span', 'nm', v.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(v.id)), el('span', 'r num', long(v.e - v.s)));
     b.style.top = ys[i] + 'px'; b.style.width = gut - 26 + 'px'; mine(b, v); return b;
   })];
 }
-const mine = (b, v) => Object.assign(b.dataset, { s: v.s, e: v.e, id: v.id || '', ...(v.ask ? { ask: 1 } : {}), ...(v.live ? { live: 1 } : {}) });
+const mine = (b, v) => Object.assign(b.dataset, { s: v.s, e: v.e, id: v.id || '', ...(v.ask ? { ask: 1 } : {}), ...(v.live ? { live: 1 } : {}), ...(v.plan ? { plan: 1 } : {}), ...(v.run ? { run: 1 } : {}) });
 function block(v, day, end, row, gut) {
   const y0 = yOf(v.s, day), h = high(v, day), wide = view === 'day';
-  const b = el('div', `b ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${h < 8 ? ' tiny' : ''}${v.id && v.id === lit ? ' on' : ''}${only && v.id !== only && !v.ask ? ' dim' : ''}${v.at ? ' over' : ''}`);
+  const b = el('div', `b ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}${v.plan ? ' plan' : ''}${v.run ? ' run' : ''}${h < 8 ? ' tiny' : ''}${v.id && v.id === lit ? ' on' : ''}${only && v.id !== only && !v.ask ? ' dim' : ''}${v.at ? ' over' : ''}`);
   // 每段都一直铺到右边，后来同时做的叠在它右半边上：只在真的重叠时才变窄。最右边留一条空，挨着已有的一段也能再拖出一段同时做的
   const all = `(100% - ${13 + gut}px)`;
   b.style.left = `calc(2px + ${all} * ${v.at / v.of})`; b.style.width = `calc(${all} * ${1 - v.at / v.of} - 1px)`;
@@ -106,14 +109,14 @@ function block(v, day, end, row, gut) {
     const nm = el('span', 'nm', v.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(v.id)); nm.style.maxHeight = Math.max(1, Math.floor((H - 4) / 16)) * 16 + 'px';
     const next = up ? v.of : Math.min(v.of, ...near.map((w) => w.at));
     // 日视图够宽，名字和时间写在同一行；周视图格子窄，够高才在下一行写时长
-    const x = el('div', 'x' + (wide ? ' row' : ''), nm, wide ? el('span', 'r num', span2(v.s, v.e, v.live, day)) : H >= 38 && v.of === 1 && $('cols').clientWidth >= 7 * 84 ? el('span', 'r num', brief(v.e - v.s)) : null);
-    if (H < 22) { b.classList.add('low'); x.style.lineHeight = Math.min(18, H) + 'px'; }
+    const x = el('div', 'x' + (wide ? ' row' : ''), nm, wide ? el('span', 'r num', v.run ? L(`到 ${hm(v.e)} 自动停下`, `Stops by itself at ${hm(v.e)}`) : span2(v.s, v.e, v.live, day)) : H >= 38 && v.of === 1 && $('cols').clientWidth >= 7 * 84 ? el('span', 'r num', brief(v.e - v.s)) : null);
+    if (H < 22) { b.classList.add('low'); if (h < 22) b.classList.add('slim'); x.style.lineHeight = Math.min(18, H) + 'px'; }
     if (next < v.of) x.style.width = `${((next - v.at) / (v.of - v.at)) * 100}%`;
     b.append(x);
   }
   if (h >= LINE && !v.ask) {
     const grip = (c) => { const g = el('div', 'h ' + c); g.style.height = Math.max(3, Math.min(6, h / 4)) + 'px'; return g; };
-    if (v.s >= day) b.append(grip('top'));
+    if (v.s >= day && !v.run) b.append(grip('top'));
     if (v.e <= end && !v.live) b.append(grip('end'));
   }
   return b;
@@ -127,10 +130,10 @@ function drawMonth() {
   const most = Math.max(1, ...days.map(([, l]) => Store.real(l)));
   const fits = Math.max(0, Math.min(3, Math.floor((($('month').clientHeight - 30) / (days.length / 7) - 54) / 18))); // 一格放得下几件，整月一页看全
   for (const [d, l] of days) {
-    const o = Store.bucket(l, [0, 1e15])[0], t = Object.entries(o).filter(([, v]) => v >= 1000).sort((x, y) => y[1] - x[1]), sum = Store.real(l), bar = mini(l, sum / most);
-    const c = el('button', `cell${d < a || d >= z ? ' out' : ''}${d === dayStart(now) ? ' is' : ''}`, el('div', 'top', el('b', '', String(new Date(d).getDate())), el('span', 'num', sum ? brief(sum) : '')), sum ? bar : null, ...t.slice(0, fits).map(([id]) => el('p', '', sw(id), el('span', '', nameOf(id)))));
+    const o = Store.bucket(l, [0, 1e15])[0], t = Object.entries(o).filter(([, v]) => v >= 1000).sort((x, y) => y[1] - x[1]), sum = Store.real(l), bar = mini(l, sum / most), todo = st.plans.filter((p) => p.s >= d && p.s < addDays(d, 1) && (!only || p.id === only));
+    const c = el('button', `cell${d < a || d >= z ? ' out' : ''}${d === dayStart(now) ? ' is' : ''}`, el('div', 'top', el('b', '', String(new Date(d).getDate())), el('span', 'num', sum ? brief(sum) : '')), sum ? bar : null, ...t.slice(0, fits).map(([id]) => el('p', '', sw(id), el('span', '', nameOf(id)))), ...todo.slice(0, Math.max(0, fits - t.length)).map((p) => el('p', 'plan', sw(p.id), el('span', '', `${hm(p.s)} ${nameOf(p.id)}`))));
     c.onclick = () => { at = d; setView('day'); };
-    c.onpointermove = (e) => sum && tip(e.clientX, e.clientY, [el('b', '', md(d)), ...t.map(([id, v]) => tipLine(id, v)), ...allLine(l)]);
+    c.onpointermove = (e) => (sum || todo.length) && tip(e.clientX, e.clientY, [el('b', '', md(d)), ...t.map(([id, v]) => tipLine(id, v)), ...allLine(l), ...todo.map((p) => el('div', '', sw(p.id), el('span', '', nameOf(p.id)), el('span', 'num', `${hm(p.s)} – ${hm(p.e)}`)))]);
     c.onpointerleave = () => tip();
     kids.push(c);
   }
@@ -143,6 +146,7 @@ function drawNow() {
   $('now').className = K(c.id);
   $('nname').textContent = Store.title(st);
   $('nsub').textContent = n > 1 ? L(`${hm(c.s)} 起，同时做 ${n} 件`, `Since ${hm(c.s)}, ${n} at once`) : L(`${hm(c.s)} 开始`, `Since ${hm(c.s)}`) + (t - (now - Math.max(c.s, d0)) >= MIN ? L(`，今天共 ${long(t)}`, `, ${long(t)} today`) : '');
+  const till = n === 1 && st.live[0].till; if (till) $('nsub').textContent = L(`${hm(c.s)} 开始，到 ${hm(till)} 自动停下`, `Since ${hm(c.s)}, stops at ${hm(till)}`);
   $('nclock').textContent = dur(now - c.s);
   if (theme === 'code') dots($('ndots'), dur(now - c.s), $('now').clientWidth - 28, 8);
 }
@@ -301,7 +305,8 @@ addEventListener('pointerover', (e) => {
 $('cols').addEventListener('pointermove', (e) => {
   const b = e.target.closest('.b, .side');
   if (!b || busy || sel) return tip();
-  tip(e.clientX, e.clientY, [el('b', '', b.dataset.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(b.dataset.id)), el('div', 'num', `${clock(+b.dataset.s)} – ${b.dataset.live ? L('现在', 'now') : clock(+b.dataset.e)}${GAP}${dur((b.dataset.live ? Date.now() : +b.dataset.e) - b.dataset.s)}`)]);
+  const more = b.dataset.run ? L('到点自动停下', 'Stops by itself') : b.dataset.plan ? L('到点自动换成这件', 'Switches by itself when it’s time') : '';
+  tip(e.clientX, e.clientY, [el('b', '', b.dataset.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(b.dataset.id)), el('div', 'num', `${clock(+b.dataset.s)} – ${b.dataset.live ? L('现在', 'now') : clock(+b.dataset.e)}${GAP}${dur((b.dataset.live ? Date.now() : +b.dataset.e) - b.dataset.s)}`), ...(more ? [el('div', '', more)] : [])]);
 });
 $('cols').addEventListener('pointerleave', () => tip());
 
@@ -315,28 +320,37 @@ function popBlock(o, anchor, x) {
   sel = o; busy = true; mark(); light(null); tip();
   const p = $('pop'), A = el('input', 'num'), B = el('input', 'num'), len = el('span', 'len num');
   const show = () => { A.value = clock(o.s); B.value = o.live ? L('现在', 'now') : clock(o.e); len.textContent = dur((o.live ? Date.now() : o.e) - o.s); A.classList.remove('bad'); B.classList.remove('bad'); };
-  B.disabled = !!o.live; A.disabled = !!o.ask; if (o.ask) B.disabled = true;
+  B.disabled = !!(o.live || o.ask); A.disabled = !!(o.ask || o.run);
   A.setAttribute('aria-label', L('开始时间', 'Start time')); B.setAttribute('aria-label', L('结束时间', 'End time'));
   const apply = async (inp) => {
     const s = readTime(A.value, o.s), e = o.live ? Date.now() : readTime(B.value, o.e);
     if (s === Math.floor(o.s / 1000) * 1000 && (o.live || e === Math.floor(o.e / 1000) * 1000)) return show();
     const s2 = s != null && Math.floor(o.s / 1000) * 1000 === s ? o.s : s, e2 = e != null && Math.floor(o.e / 1000) * 1000 === e ? o.e : e;
-    if (s2 == null || e2 == null || e2 - s2 < 1000 || e2 > Date.now()) { inp.classList.add('bad'); return; }
-    if (o.block) { if (!(await change(L('改了时间', 'Time changed'), 'retime', o.id, o.s, s2, e2))) { inp.classList.add('bad'); return; } }
+    const now = Date.now(), ok = s2 != null && e2 != null && (o.run ? e2 > now : o.plan ? s2 > now && e2 - s2 >= MIN : e2 - s2 >= 1000 && e2 <= now); // 安排只能在以后，记录只能在以前
+    if (!ok) { inp.classList.add('bad'); return; }
+    if (o.plan && o.block) { if (!(await (o.run ? change(L('改了时间', 'Time changed'), 'until', o.id, e2) : change(L('改了时间', 'Time changed'), 'replan', o.id, o.s, o.id, s2, e2)))) { inp.classList.add('bad'); return; } }
+    else if (o.block) { if (!(await change(L('改了时间', 'Time changed'), 'retime', o.id, o.s, s2, e2))) { inp.classList.add('bad'); return; } }
     o.s = s2; if (!o.live) o.e = e2; show();
     if (o.block && sel === o) { drawGrid(); mark(); }
   };
   for (const i of [A, B]) { i.onfocus = () => i.select(); i.onchange = () => apply(i); i.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); if (e.key === 'Escape') { i.onchange = null; closePop(); } }; }
   show();
-  const kids = [el('div', 'when', A, '–', B, len), ...st.activities.filter((v) => (!v.archived && (v.id !== IDLE || o.ask)) || v.id === o.id).map((v) => {
+  const when = el('div', 'when', A, '–', B, len);
+  if (o.run) { // 正在做的这件，剩下的那截：只改几点停
+    const go = el('button', 'o plain', L('到点不停，一直记', 'Don’t stop, keep going')); go.onclick = () => { closePop(); change(L('到点不会停了', 'It won’t stop by itself now'), 'until', o.id, null); };
+    p.replaceChildren(when, el('p', 'hint', L('到结束时间自动停下', 'Stops by itself at the end time')), el('hr'), go); place(anchor, x); return;
+  }
+  const kids = [when, o.plan ? el('p', 'hint', L('到点自动换成', 'When it’s time, switch to')) : null, ...st.activities.filter((v) => (!v.archived && (v.id !== IDLE || o.ask)) || v.id === o.id).map((v) => {
     const b = el('button', `o k${v.color}${v.id === o.id ? ' is' : ''}`, sw(v.id), v.name);
-    b.onclick = () => { closePop(); if (!o.block) change(L(`补记了“${v.name}”`, `Logged “${v.name}”`), 'paint', o.s, o.e, v.id); else if (v.id !== o.id) change(L(`改成了“${v.name}”`, `Changed to “${v.name}”`), 'reassign', o.id, o.s, v.id); };
+    const set = L(`到 ${hm(o.s)} 会换成“${v.name}”`, `Will switch to “${v.name}” at ${hm(o.s)}`);
+    if (o.plan) b.onclick = () => { closePop(); if (!o.block) change(set, 'plan', o.s, o.e, v.id); else if (v.id !== o.id) change(set, 'replan', o.id, o.s, v.id, o.s, o.e); };
+    else b.onclick = () => { closePop(); if (o.ask) change(L(`补记了“${v.name}”`, `Logged “${v.name}”`), 'answerGap', v.id); else if (!o.block) change(L(`补记了“${v.name}”`, `Logged “${v.name}”`), 'paint', o.s, o.e, v.id); else if (v.id !== o.id) change(L(`改成了“${v.name}”`, `Changed to “${v.name}”`), 'reassign', o.id, o.s, v.id); };
     if (!o.block || v.id === o.id) return b;
-    const j = el('button', 'j', L('同时做', 'Also did')); j.title = L('那段时间两件一起做，都记上', 'Did both at that time, log both'); j.onclick = () => { closePop(); change(L(`补上了“${v.name}”`, `Added “${v.name}” to that time`), 'reassign', o.id, o.s, v.id, true); };
+    const j = el('button', 'j', o.plan ? L('同时做', 'Also do') : L('同时做', 'Also did')); j.title = o.plan ? L('到时候两件一起做', 'Do both at that time') : L('那段时间两件一起做，都记上', 'Did both at that time, log both'); j.onclick = () => { closePop(); if (o.plan) change(set, 'plan', o.s, o.e, v.id); else change(L(`补上了“${v.name}”`, `Added “${v.name}” to that time`), 'reassign', o.id, o.s, v.id, true); };
     return el('div', 'pair', b, j);
   })];
-  if (o.block) { const c = el('button', 'o plain', L('清除这段记录', 'Clear this entry')); c.onclick = () => { closePop(); change(L('清除了这段记录', 'Entry cleared'), 'erase', o.id, o.s); }; kids.push(el('hr'), c); }
-  p.replaceChildren(...kids); place(anchor, x);
+  if (o.block) { const c = el('button', 'o plain', o.plan ? L('取消这个安排', 'Cancel this plan') : L('清除这段记录', 'Clear this entry')); c.onclick = () => { closePop(); if (o.plan) change(L('取消了这个安排', 'Plan cancelled'), 'unplan', o.id, o.s); else change(L('清除了这段记录', 'Entry cleared'), 'erase', o.id, o.s); }; kids.push(el('hr'), c); }
+  p.replaceChildren(...kids.filter(Boolean)); place(anchor, x);
 }
 function place(anchor, px) { // px：日视图里一段横跨整页，就在点的地方旁边弹出
   const p = $('pop'); p.hidden = false; p.style.maxHeight = innerHeight - 16 + 'px';
@@ -346,9 +360,10 @@ function place(anchor, px) { // px：日视图里一段横跨整页，就在点�
 }
 function closePop() { if ($('pop').hidden) return; const f = document.activeElement; if (f && $('pop').contains(f)) f.blur(); $('pop').hidden = true; sel = null; busy = false; draw(); }
 
+const soon = (now) => Math.ceil(now / MIN) * MIN + MIN; // 安排最早从一分钟以后开始：拖到“现在”就会立刻换过去，来不及反悔
 const snapTo = (day, y, now) => {
   const m = (y / HOUR) * 60, grid = HOUR >= 180 ? 1 : 5, near = [];
-  for (const v of Store.all(st, now)) if (v.id !== IDLE) for (const t of [v.s, v.e]) if (t > day && t < addDays(day, 1)) near.push(t);
+  for (const v of Store.all(st, now).concat(st.plans)) if (v.id !== IDLE) for (const t of [v.s, v.e]) if (t > day && t < addDays(day, 1)) near.push(t);
   const hit = near.find((t) => Math.abs(minuteOf(t, day) - m) * HOUR / 60 < 5); // 靠近已有的边就对齐过去，精确到秒，不留缝
   return hit ?? timeAt(day, Math.max(0, Math.min(1440, Math.round(m / grid) * grid)));
 };
@@ -359,33 +374,34 @@ $('cols').addEventListener('pointerdown', (e) => {
   if (!col) return;
   const day = +col.dataset.day, now = Date.now(), y = (ev) => ev.clientY - $('cols').getBoundingClientRect().top;
   let move = null, up;
-  const open = () => { const d = b.dataset; popBlock(d.ask ? { ask: true, s: +d.s, e: +d.e } : { block: true, live: !!d.live, s: +d.s, e: +d.e, id: d.id }, b, view === 'day' && b.matches('.b') ? e.clientX : undefined); };
+  const open = () => { const d = b.dataset; popBlock(d.ask ? { ask: true, s: +d.s, e: +d.e } : { block: true, live: !!d.live, plan: !!d.plan, run: !!d.run, s: +d.s, e: +d.e, id: d.id }, b, view === 'day' && b.matches('.b') ? e.clientX : undefined); };
   if (b && h) { // 拖边缘
-    const id = b.dataset.id, s = +b.dataset.s, end = +b.dataset.e, isTop = h.classList.contains('top'), y0 = e.clientY; let r = null, on = false;
+    const id = b.dataset.id, s = +b.dataset.s, end = +b.dataset.e, isTop = h.classList.contains('top'), plan = !!b.dataset.plan, run = !!b.dataset.run, y0 = e.clientY; let r = null, on = false;
     const copy = JSON.stringify({ ...st, sessions: st.sessions.filter((v) => v.e > from() - DAY && v.s < to() + DAY) });
     move = (ev) => {
       if (!on && Math.abs(ev.clientY - y0) < 3) return;
       on = busy = true; document.body.classList.add('sizing');
-      const t = Math.min(now, snapTo(day, y(ev), now));
-      r = isTop ? [Math.min(t, end - 1000), end] : [s, Math.max(t, s + 1000)];
-      const c = new Store(JSON.parse(copy), now); c.retime(id, s, r[0], r[1], now); drawGrid(c.d);
+      const t = plan ? Math.max(soon(now), snapTo(day, y(ev), now)) : Math.min(now, snapTo(day, y(ev), now)), least = plan ? 5 * MIN : 1000; // 安排留在以后，记录留在以前
+      r = isTop ? [Math.min(t, end - least), end] : [s, Math.max(t, s + least)]; if (plan && isTop) r[0] = Math.max(Math.min(s, soon(now)), r[0]);
+      const c = new Store(JSON.parse(copy), now); if (run) c.until(id, r[1], now); else if (plan) c.replan(id, s, id, r[0], r[1], now); else c.retime(id, s, r[0], r[1], now); drawGrid(c.d);
       tip(ev.clientX, ev.clientY, [el('div', 'num', `${clock(r[0])} – ${b.dataset.live ? L('现在', 'now') : clock(r[1])}${GAP}${dur(r[1] - r[0])}`)]);
     };
-    up = () => { busy = false; tip(); document.body.classList.remove('sizing'); if (on && r) change(L('改了时间', 'Time changed'), 'retime', id, s, ...r); else if (!on) open(); else draw(); }; // 没拖动就是点了一下，照样打开
+    up = () => { busy = false; tip(); document.body.classList.remove('sizing'); if (on && r) change(L('改了时间', 'Time changed'), ...(run ? ['until', id, r[1]] : plan ? ['replan', id, s, id, ...r] : ['retime', id, s, ...r])); else if (!on) open(); else draw(); }; // 没拖动就是点了一下，照样打开
   } else if (b) {
     up = open;
-  } else { // 在空白处拖出一段
-    const t0 = snapTo(day, y(e), now); let o = null, g = null;
+  } else { // 在空白处拖出一段：现在以前是补记，以后是安排。从哪边开始拖就留在哪边，拖过头不会变成另一种
+    const plan = timeAt(day, (y(e) / HOUR) * 60) > now, side = (t) => (plan ? Math.max(soon(now), t) : Math.min(now, t)), t0 = side(snapTo(day, y(e), now)); let o = null, g = null, px;
     move = (ev) => {
-      const t1 = snapTo(day, y(ev), now), s = Math.min(t0, t1), t = Math.min(now, Math.max(t0, t1));
+      px = ev.clientX;
+      const t1 = side(snapTo(day, y(ev), now)), s = Math.min(t0, t1), t = Math.max(t0, t1);
       if (t - s < MIN || Math.abs(ev.clientY - e.clientY) < 4) { if (g) g.remove(); g = o = null; return; }
-      busy = true; if (!g) { g = el('div', 'b k0 sel new', el('div', 'x num')); col.append(g); }
-      o = { s, e: t };
+      busy = true; if (!g) { g = el('div', 'b k0 sel new' + (plan ? ' plan' : ''), el('div', 'x num')); col.append(g); }
+      o = { s, e: t, plan };
       const a = (minuteOf(s, day) / 60) * HOUR; g.style.top = a + 'px'; g.style.height = (minuteOf(t, day) / 60) * HOUR - a + 'px';
       g.firstChild.textContent = dur(t - s); g.dataset.s = s;
-      tip(ev.clientX, ev.clientY, [el('div', 'num', `${clock(s)} – ${clock(t)}　${dur(t - s)}`)]);
+      tip(ev.clientX, ev.clientY, [el('div', 'num', `${clock(s)} – ${clock(t)}${GAP}${dur(t - s)}`), ...(plan ? [el('div', '', L('安排：到点自动切换', 'Plan: switches by itself'))] : [])]);
     };
-    up = () => { tip(); if (o) popBlock(o, g); else busy = false; };
+    up = () => { tip(); if (o) popBlock(o, g, view === 'day' ? px : undefined); else busy = false; };
   }
   const done = () => { if (move) removeEventListener('pointermove', move); removeEventListener('pointerup', done); up(); };
   if (move) addEventListener('pointermove', move);
@@ -457,6 +473,7 @@ function pixelSize() {
 document.fonts.addEventListener('loadingdone', () => draw());
 let first = true;
 api.on('state', (v) => { if (v.lang && v.lang !== lang) { sessionStorage.lang = v.lang; location.reload(); return; } if (first) setTimeout(() => invoke('show_main'), 30); st = v; setTheme(v.theme); first = false; if (said != null && said !== v.rev) say(); draw(); }); // 别处又改了记录，就不再提示撤销上一步
+api.on('note', (n) => say({ start: L(`${hm(n.t)}，帮你换成了“${n.name}”`, `${hm(n.t)}, switched to “${n.name}” for you`), end: L(`${hm(n.t)} 到了，“${n.name}”先到这里`, `It’s ${hm(n.t)}, that’s it for “${n.name}”`), past: L(`你不在的时候，按安排记好了“${n.name}”`, `Logged “${n.name}” as planned while you were away`) }[n.kind], n.rev));
 api.on('view', (v) => { if (v === 'add') $('add').click(); });
 // 每秒走一次：正在做的那块、列表里的时间、日历上正在长的那一段
 let drawn = Date.now(); // 年、月不用每秒重画，一分钟一次
@@ -469,6 +486,7 @@ setInterval(() => {
   if (!l || +l.parentNode.dataset.day !== day) return draw();
   l.style.top = y + 'px';
   for (const b of l.parentNode.querySelectorAll('.b.live')) { const top = parseFloat(b.style.top); if (y - top >= LINE !== !!b.querySelector('.x') || (view === 'day' && y - top < LINE && now - b.dataset.s >= MIN && !l.parentNode.querySelector('.side.live'))) return draw(); b.style.height = Math.max(2, y - top) + 'px'; const r = b.querySelector('.r'); if (r && view === 'week') r.textContent = brief(now - b.dataset.s); if (r && view === 'day') r.textContent = span2(+b.dataset.s, now, true, day); }
+  for (const b of l.parentNode.querySelectorAll('.b.run')) { b.style.height = Math.max(2, parseFloat(b.style.top) + parseFloat(b.style.height) - y) + 'px'; b.style.top = y + 'px'; }
   for (const b of l.parentNode.querySelectorAll('.side.live')) b.querySelector('.r').textContent = long(now - b.dataset.s);
   const h = [...$('days').children].find((x) => +x.dataset.day === day); if (h) h.querySelector('.num').textContent = brief(Store.real(cut(day, addDays(day, 1), now)));
 }, 1000);
