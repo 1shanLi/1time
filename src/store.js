@@ -59,7 +59,7 @@
           seen: now,
         };
       }
-      this.undoStack = []; this.rev = 0; // rev：记录改过几次
+      this.undoStack = []; this.rev = 0; this.aways = []; // rev：记录改过几次；aways：哪些时候没有心跳 [从, 到]，撤销时要用
       if (!this.d.sessions) this.d.sessions = [];
       this.d.plans = (this.d.plans || []).filter((p) => p.e > p.s && this.activity(p.id)); this.note = null; // note：到点做了什么，由 host 拿去提醒
       for (const a of this.d.activities) if (a.color == null) a.color = a.id === IDLE ? 0 : this._freeColor();
@@ -83,18 +83,33 @@
 
     snap() {
       this.rev++;
-      this.undoStack.push(JSON.stringify([this.d.sessions, this.d.live, this.d.gap, this.d.plans]));
+      const plans = this.d.plans.concat(this.d.activities.flatMap((a) => a.plans || [])); // 收起来的安排也记着
+      this.undoStack.push([JSON.stringify([this.d.sessions, this.d.live, this.d.gap, plans]), this.aways.length]);
       if (this.undoStack.length > 60) this.undoStack.shift();
     }
     undo(now = this.d.seen) {
       const s = this.undoStack.pop();
       if (!s) return false;
       this.rev++;
-      [this.d.sessions, this.d.live, this.d.gap, this.d.plans] = JSON.parse(s);
+      [this.d.sessions, this.d.live, this.d.gap, this.d.plans] = JSON.parse(s[0]);
+      for (const [a, z] of this.aways.slice(s[1])) this._leave(a, z);
       // 退回去以后，已经过了点的不能马上又触发一遍
       this.d.plans = this.d.plans.filter((p) => p.s > now);
+      this._shelve();
       for (const c of this.d.live) if (c.till <= now) delete c.till;
       return true;
+    }
+
+    // 撤销只退回操作，退不回离开过这件事：那之后离开的几段，照样重走一遍，不能算成一直在做
+    _leave(last, now) {
+      const { sessions, live, gap } = this.d, t = new Store({ activities: this.d.activities, sessions, live, gap, seen: last }, last);
+      t.beat(now);
+      [this.d.sessions, this.d.live, this.d.gap] = [t.d.sessions, t.d.live, t.d.gap];
+    }
+    // 从列表拿掉的事，安排跟着收在它自己身上，到点不触发，放回来时再拿出来
+    _shelve() {
+      for (const a of this.d.activities) { delete a.plans; const l = a.archived ? this.d.plans.filter((p) => p.id === a.id) : []; if (l.length) a.plans = l; }
+      this.d.plans = this.d.plans.filter((p) => !this.activity(p.id).archived);
     }
 
     doing(id) { return this.d.live.some((v) => v.id === id); }
@@ -105,6 +120,7 @@
       const due = d.plans.filter((p) => p.s <= now), held = d.live.filter((c) => c.till > last), ends = d.live.some((c) => c.till <= now);
       let from = last;
       d.seen = now;
+      if (now - last >= AWAY) this.aways.push([last, now]); // 空闲时离开也记着：撤销后可能就不是空闲了
       if (!away && !due.length && !ends) return false;
       d.plans = d.plans.filter((p) => p.s > now);
       if (away) {
@@ -344,14 +360,16 @@
       const a = this.activity(id);
       if (!a || id === IDLE) return false;
       if (this.doing(id)) this.toggle(id, now);
-      this.d.plans = this.d.plans.filter((p) => p.id !== id);
-      a.archived = true;
+      if (a.archived) return true;
+      a.archived = true; this._shelve();
       return true;
     }
-    restore(id) {
+    restore(id, now) {
       const a = this.activity(id);
       if (!a) return false;
-      delete a.archived;
+      const back = (a.plans || []).filter((p) => p.s > now); // 收着的时候已经过了点的，就不要了
+      delete a.archived; delete a.plans;
+      for (const p of back) this._plans(p);
       return true;
     }
     reorder(ids) {

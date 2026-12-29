@@ -228,3 +228,28 @@ test('改、换、取消安排，都能撤销', () => {
 });
 test('正在做的可以改几点停，或者不停', () => { const s = planned(['a2', 30, 60]); walk(s, 1, 40); assert.ok(s.until('a2', 50 * M, 40 * M)); walk(s, 40.5, 51); assert.deepEqual(list(s, 'a2'), [[30, 50]]); const o = planned(['a2', 30, 60]); walk(o, 1, 40); assert.ok(o.until('a2', null, 40 * M)); assert.deepEqual(walk(o, 40.5, 80), []); });
 test('旧记录没有安排，照样打开', () => { const s = new Store({ activities: [{ id: 'a1', name: '甲', color: 1 }], sessions: [], live: [{ id: 'a1', s: 0 }], seen: 0 }, 1000); assert.deepEqual(s.d.plans, []); assert.equal(s.beat(2000), false); });
+test('撤销退不回离开过这件事：合盖的时间不算在做，照样来问', () => {
+  const s = planned(); walk(s, 1, 60); s.switchTo('a2', 60 * M); walk(s, 60.5, 120); s.beat(600 * M);
+  s.undo(601 * M); assert.deepEqual(list(s, 'a1'), [[0, 120]]); assert.deepEqual(s.d.gap, { s: 120 * M, e: 600 * M }); assert.deepEqual(s.d.live, [{ id: 'a1', s: 600 * M }]);
+  // 离开时是空闲，撤销后不是了，也一样
+  const o = planned(); walk(o, 1, 60); o.switchTo('idle', 60 * M); o.beat(600 * M); assert.equal(o.d.gap, null);
+  o.undo(601 * M); assert.deepEqual(list(o, 'a1'), [[0, 60]]); assert.deepEqual(o.d.gap, { s: 60 * M, e: 600 * M });
+  // 答过再撤两步：先退回没答，再退回没换
+  const p = planned(); walk(p, 1, 60); p.switchTo('a2', 60 * M); p.beat(300 * M); p.answerGap('a3', 300 * M); p.beat(600 * M);
+  p.undo(600 * M); p.undo(600 * M); assert.deepEqual(list(p, 'a3'), []); assert.equal(Store.totals(p.d, 0, 600 * M, 600 * M).a1, 60 * M);
+});
+test('会开到一半合上电脑，回来撤销之前换的那一下，会照安排记完', () => {
+  const s = planned(['a2', 30, 60]); walk(s, 1, 40); s.switchTo('a3', 40 * M); s.beat(200 * M); s.undo(200 * M);
+  assert.deepEqual(list(s, 'a2'), [[30, 60]]); assert.deepEqual(s.d.gap, { s: 60 * M, e: 200 * M });
+});
+test('从列表移除，安排一起收起来；放回来安排也回来，过了点的不要', () => {
+  const s = planned(['a2', 30, 60], ['a2', 90, 120]); s.switchTo('a3', M); s.archive('a2', 2 * M);
+  assert.deepEqual(s.d.plans, []); assert.equal(s.next(), null);
+  const r = new Store(JSON.parse(JSON.stringify(s.d)), 3 * M); r.restore('a2', 40 * M); // 中间重开过软件也一样
+  assert.deepEqual(r.d.plans, [{ id: 'a2', s: 90 * M, e: 120 * M }]); assert.equal(r.activity('a2').plans, undefined);
+  // 移除以后再撤销别的，安排不会在到点时冒出来；放回来还在
+  s.undo(3 * M); assert.deepEqual(s.d.plans, []); assert.deepEqual(walk(s, 3, 70), []); assert.equal(s.d.live[0].id, 'a1');
+  s.restore('a2', 70 * M); assert.deepEqual(s.d.plans, [{ id: 'a2', s: 90 * M, e: 120 * M }]);
+  // 移除期间改过别的，放回来再撤销，安排也不丢
+  const o = planned(['a2', 30, 60]); o.archive('a2', 1); o.switchTo('a3', M); o.restore('a2', M); o.undo(2 * M); assert.deepEqual(o.d.plans, [{ id: 'a2', s: 30 * M, e: 60 * M }]);
+});

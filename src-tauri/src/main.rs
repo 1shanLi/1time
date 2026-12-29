@@ -4,7 +4,7 @@ mod platform;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{fs, path::PathBuf, sync::Mutex};
+use std::{fs, io::Write, path::{Path, PathBuf}, sync::Mutex, time::Duration};
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
@@ -35,11 +35,18 @@ fn load(app: AppHandle) -> Option<String> {
     if f.exists() { let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_millis()).unwrap_or(0); let _ = fs::rename(&f, d.join(format!("data.json.damaged-{t}"))); }
     read(&bak)
 }
-#[tauri::command]
-fn save(app: AppHandle, text: String) -> Result<(), String> {
-    let d = dir(&app); let tmp = d.join("data.json.tmp");
-    fs::write(&tmp, text).and_then(|_| fs::rename(&tmp, d.join("data.json"))).map_err(|e| e.to_string())
+// 确认真正写进硬盘了才替换，不然这时断电，换上去的可能是个空文件
+fn store(d: &Path, text: &str) -> std::io::Result<()> {
+    let (f, bak, tmp) = (d.join("data.json"), d.join("data.backup.json"), d.join("data.json.tmp"));
+    let mut t = fs::File::create(&tmp)?; t.write_all(text.as_bytes())?; t.sync_all()?; drop(t);
+    // 软件常常一开几个星期，备份不能只在打开时更新：超过一天就换成上一次存好的
+    let fresh = fs::metadata(&bak).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(86400)));
+    if !fresh && f.exists() { let _ = fs::copy(&f, &bak); }
+    fs::rename(&tmp, &f)
 }
+// 等硬盘写完要一点时间，放到后台做，不卡界面；先后顺序由 host.js 排好
+#[tauri::command(async)]
+fn save(app: AppHandle, text: String) -> Result<(), String> { store(&dir(&app), &text).map_err(|e| e.to_string()) }
 
 // ———————————————— 日历窗口 ————————————————
 #[derive(Deserialize, Serialize, Clone)]
