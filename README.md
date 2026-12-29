@@ -179,7 +179,7 @@ npm run dist       # package it
 - Switch again within 3 seconds and it's treated as a misclick. Nothing is logged.
 - Idle time isn't drawn or counted. If you were idle when you left, it won't ask when you're back.
 - When a plan starts, anything you started by hand stops. Plans that overlap run at once. If the computer was closed at the time, the plan is filled in when you're back, and you can undo it.
-- Taking something off the list keeps its history.
+- Taking something off the list keeps its history. Its plans are put away too, and come back when you put it back.
 
 </details>
 
@@ -219,7 +219,7 @@ The bar and the calendar are two windows, but only one place can change the data
 
 - **It never steals focus.** The bar is a panel that doesn't activate, so the window you're typing in stays active while you click.
 - **It keeps up with fast screens.** The Mac web engine normally holds animation to about 60 fps. We lifted that limit, and it measured 120 fps on a 120 Hz display.
-- **It never saves half a file.** It writes a temporary file, swaps it in whole, and keeps a backup.
+- **It never saves half a file.** It writes a temporary file, makes sure it has reached the disk, swaps it in whole, and keeps a daily backup.
 - **It's clicked through on real systems.** On every push, a Mac and a Windows machine on GitHub open the app, move the mouse, click, type and drag, then check the screenshots.
 
 <details>
