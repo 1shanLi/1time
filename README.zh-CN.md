@@ -204,7 +204,7 @@ jq -r '(.activities | map({(.id): .name}) | add) as $name
 
 ## 怎么搭的
 
-一个整天开着的软件，自己不该成为负担。它的外壳用 Rust 写，界面是不带框架、不用打包的原生 JS，直接跑在系统自带的网页内核里。Mac 版装好以后只有 5.9 MB。
+一个整天开着的软件，自己不该成为负担。它的外壳用 Rust 写，界面是不带框架、不用打包的原生 JS，直接跑在系统自带的网页内核里。Mac 版装好以后只有 6 MB 左右。
 
 <img src="docs/architecture.svg" width="100%" alt="架构：bar.rs 把鼠标交给 bar.js；bar.js 和 calendar.js 把操作交给 host.js，只有它能改数据；host.js 用 store.js 算记录，再由 main.rs 存进 data.json">
 

@@ -204,7 +204,7 @@ jq -r '(.activities | map({(.id): .name}) | add) as $name
 
 ## Under the hood
 
-Something that's open all day shouldn't be a burden. The shell is written in Rust. The interface is plain JavaScript with no framework and no bundler, running in the web engine your system already has. Installed on a Mac, it takes 5.9 MB.
+Something that's open all day shouldn't be a burden. The shell is written in Rust. The interface is plain JavaScript with no framework and no bundler, running in the web engine your system already has. Installed on a Mac, it takes about 6 MB.
 
 <img src="docs/architecture-en.svg" width="100%" alt="Architecture: bar.rs passes the mouse to bar.js; bar.js and calendar.js send actions to host.js, the only place that can change data; host.js works out the records with store.js, and main.rs saves them to data.json">
 
