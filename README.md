@@ -150,15 +150,7 @@ jq -r '(.activities | map({(.id): .name}) | add) as $name
 
 外壳是 Rust，界面是不带框架、不用打包的原生 JS，直接跑在系统自带的网页内核里，所以才这么小。
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 32}}}%%
-flowchart LR
-  BR["<b>bar.rs</b><br>鼠标、贴边"] --> B["<b>bar.js</b><br>角落小条"]
-  B --> H["<b>host.js</b><br>唯一能改数据的地方"]
-  C["<b>calendar.js</b><br>日历和统计"] <--> H
-  H <--> S["<b>store.js</b><br>记录逻辑"]
-  H --> R["<b>main.rs</b><br>存进 data.json"]
-```
+<img src="docs/architecture.svg" width="100%" alt="架构：bar.rs 把鼠标交给 bar.js；bar.js 和 calendar.js 把操作交给 host.js，只有它能改数据；host.js 用 store.js 算记录，再由 main.rs 存进 data.json">
 
 几个有意思的地方：
 
