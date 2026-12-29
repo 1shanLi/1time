@@ -1,0 +1,45 @@
+name: 出问题了 / Something's wrong
+description: 打不开、点了没反应、记错了 / It won't open, a click does nothing, or a record is wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        中文、英文都可以。截图或录屏最有用，**发之前请遮住不想公开的事项名字**，也不要上传 `data.json`。
+
+        Chinese or English, either is fine. A screenshot or recording helps most. **Hide any names you'd rather keep private**, and please don't upload `data.json`.
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 / What happened
+      description: 做了哪几步，本来应该怎样 / What you did, and what you expected instead
+    validations: { required: true }
+  - type: dropdown
+    id: os
+    attributes:
+      label: 系统 / System
+      options:
+        - macOS
+        - Windows 11
+        - Windows 10
+    validations: { required: true }
+  - type: input
+    id: osv
+    attributes:
+      label: 系统版本 / System version
+      placeholder: "macOS 15.2, Windows 11 24H2"
+  - type: input
+    id: ver
+    attributes:
+      label: 1time 的版本 / 1time version
+      description: |
+        Mac 在“应用程序”里选中 1time 按 ⌘I；Windows 在“设置 → 应用”里看。
+        On a Mac, select 1time in Applications and press ⌘I. On Windows, look in Settings → Apps.
+      placeholder: "0.6.0"
+    validations: { required: true }
+  - type: input
+    id: screen
+    attributes:
+      label: 屏幕 / Screens
+      description: 只有位置、大小或画面不对时才需要 / Only if position, size or drawing is off
+      placeholder: "两块，其中一块 4K 放大 150% / Two, one is 4K at 150%"

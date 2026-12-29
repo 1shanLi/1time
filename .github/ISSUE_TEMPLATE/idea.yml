@@ -1,0 +1,14 @@
+name: 想要一个功能 / I have an idea
+description: 用着哪里不顺手，或者想让它多做点什么 / Something feels awkward, or you wish it did more
+labels: [enhancement]
+body:
+  - type: textarea
+    id: when
+    attributes:
+      label: 什么时候会用到 / When would you need it
+      description: 说说当时在做什么、卡在哪 / What you were doing, and where it got in your way
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes:
+      label: 你希望它怎么做 / What would you like it to do
