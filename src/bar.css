@@ -89,14 +89,14 @@ html, body { height: 100%; background: transparent; }
 [data-theme=pixel] #band { margin: 0 20px 12px; } [data-theme=pixel] #card.down #band { margin: 12px 20px 0; }
 [data-theme=pixel] #now { background: #17102a; box-shadow: inset 0 0 0 4px #2a1f3d, inset 0 0 0 calc(4px + var(--p) * 2px) #666a87; font-size: 24px; }
 [data-theme=pixel] #name { line-height: 28px; color: var(--ink); } [data-theme=pixel] #clock { line-height: 28px; color: var(--accent); }
-[data-theme=pixel] #name.two { white-space: normal; line-height: 24px; height: 48px; width: 196px; word-break: break-all; }
+[data-theme=pixel] #name.two { white-space: normal; line-height: 24px; height: 52px; width: 196px; overflow-wrap: anywhere; }
 [data-theme=pixel] #sub { left: 20px; bottom: 16px; font-size: 24px; line-height: 24px; color: var(--soft); white-space: nowrap; }
 [data-theme=pixel] #art { display: block; left: 0; top: 0; width: 84px; height: 56px; background: url(art/px-pill.png) 0 0/84px 56px; image-rendering: pixelated; opacity: calc(1 - var(--p) * 3); }
 [data-theme=pixel] #rows { padding: 0; }
 [data-theme=pixel] .row { padding: 0 8px 6px 56px; font-size: 24px; line-height: 24px; gap: 8px; border-radius: 0; color: #e2d6f2;
   background: url(art/px-room.png) right 4px top 0/172px 56px no-repeat, linear-gradient(#2a1f3d 0 2px, transparent 2px 50px, #2f2445 50px 54px, #2a1f3d 54px) , linear-gradient(90deg, #2a1f3d 0 4px, #1d1530 4px 40px, #2a1f3d 40px 46px, #4b3a66 46px calc(100% - 4px), #2a1f3d calc(100% - 4px)); image-rendering: pixelated; }
 [data-theme=pixel] .row .sw, [data-theme=pixel] .row .t { display: none; }
-[data-theme=pixel] .row .n { max-width: 196px; } [data-theme=pixel] .row .n b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
+[data-theme=pixel] .row .n { max-width: 196px; } [data-theme=pixel] .row .n, [data-theme=pixel] .row .n b, [data-theme=pixel] #name { padding-bottom: 4px; margin-bottom: -4px; } /* 字母 g、y 的下半截会伸出来 */ [data-theme=pixel] .row .n b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 [data-theme=pixel] .row .t { position: absolute; left: 56px; top: 27px; font-size: 24px; color: #b7a5d3; } [data-theme=pixel] .row.one .t { display: block; } [data-theme=pixel] .row.one.timed { padding-bottom: 28px; }
 [data-theme=pixel] .row.over { filter: brightness(1.28); }
 [data-theme=pixel] .row.is { color: #2a1f3d; background: url(art/px-man.png) right 86px top 22px/16px 28px no-repeat, url(art/px-room-on.png) right 4px top 0/172px 56px no-repeat, linear-gradient(#2a1f3d 0 2px, transparent 2px 50px, #c98f5e 50px 54px, #2a1f3d 54px), linear-gradient(90deg, #2a1f3d 0 4px, #1d1530 4px 40px, #2a1f3d 40px 46px, #f7d9a0 46px calc(100% - 4px), #2a1f3d calc(100% - 4px)); image-rendering: pixelated; filter: none; }

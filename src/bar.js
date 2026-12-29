@@ -75,6 +75,7 @@ function showCurrent() { // 列表太长要滚动时，保证正在做的那一�
   scroll = Math.max(0, Math.min(listFull() - listH(), el.offsetTop - listH() / 2));
 }
 
+const wide = (s) => [...s].reduce((x, c) => x + (c > '\u2e7f' ? 1 : 0.5), 0); // 占几个汉字宽，字母和符号只占半格
 const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 const kind = (id) => 'k' + ((st.activities.find((a) => a.id === id) || {}).color ?? 0);
 let shownId = null;
@@ -87,18 +88,18 @@ function render() {
   if (theme === 'pixel') rows = [...rows.filter((a) => a.id === Store.IDLE), ...rows.filter((a) => a.id !== Store.IDLE)]; // 空闲是天台，在最上面
   const nw = rowsEl.querySelector('.new'); let els = [...rowsEl.querySelectorAll('.row:not(.new)')];
   while (els.length > rows.length) els.pop().remove();
-  while (els.length < rows.length) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="key"></span><span class="sw"></span><span class="n"><b><span></span>${CIRCLE}</b></span><span class="t num"></span><button class="p"></button><button class="x" title="从列表移除，记录保留"><svg class="i" viewBox="0 0 16 16"><path d="M4.500 4.500l7 7M11.500 4.500l-7 7"/></svg></button>`; nw ? nw.before(r) : rowsEl.append(r); els = [...rowsEl.querySelectorAll('.row:not(.new)')]; } // 正在打字的那一行不能挪动，否则会丢焦点
+  while (els.length < rows.length) { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="key"></span><span class="sw"></span><span class="n"><b><span></span>${CIRCLE}</b></span><span class="t num"></span><button class="p"></button><button class="x" ><svg class="i" viewBox="0 0 16 16"><path d="M4.500 4.500l7 7M11.500 4.500l-7 7"/></svg></button>`; nw ? nw.before(r) : rowsEl.append(r); els = [...rowsEl.querySelectorAll('.row:not(.new)')]; } // 正在打字的那一行不能挪动，否则会丢焦点
   let car = null, k = 0;
   rows.forEach((r, i) => {
-    const el = els[i], is = on.has(r.id) && !st.gap, t = r.id !== Store.IDLE && sum[r.id] >= 1000 ? Store.long(sum[r.id]) : '', one = r.name.length <= 8;
+    const el = els[i], is = on.has(r.id) && !st.gap, t = r.id !== Store.IDLE && sum[r.id] >= 1000 ? Store.long(sum[r.id]) : '', one = wide(r.name) <= 8;
     const cls = `row k${r.color}${is ? ' is' : ''}${over === i || over === 'x' + i || over === 'p' + i ? ' over' : ''}${one ? ' one' : ''}${t ? ' timed' : ''}`;
     if (el.className !== cls) el.className = cls;
     el.dataset.i = i; el.style.height = heightOf(r) + 'px';
     text(el.children[0], r.id === Store.IDLE ? '0' : String(++k)); el.children[1].className = `sw k${r.color}`;
     text(el.children[2].firstChild.firstChild, r.name); text(el.children[3], t);
     const p = el.children[4], x = el.children[5]; // 正在做的可以停下，别的可以加进来同时做；什么都没做时直接点就行，不用这个按钮
-    p.hidden = !!st.gap || rest || r.id === Store.IDLE; text(p, is ? '停下' : '同时做'); p.classList.toggle('hot', over === 'p' + i);
-    x.hidden = is; x.classList.toggle('hot', over === 'x' + i);
+    p.hidden = !!st.gap || rest || r.id === Store.IDLE; text(p, is ? L('停下', 'Stop') : L('同时做', 'Also do')); p.classList.toggle('hot', over === 'p' + i);
+    x.hidden = is; x.title = L('从列表移除，记录保留', 'Remove from the list, records stay'); x.classList.toggle('hot', over === 'x' + i);
     if (is && !car) car = el;
   });
   $('car').hidden = !car;
@@ -107,20 +108,20 @@ function render() {
 
   const list = Store.slices(st, d0, Store.addDays(d0, 1), now), all = Store.real(list);
   tools.classList.toggle('msg', !!gone);
-  text($('tl'), gone ? `已移除 ${gone.name}` : '今天'); text($('sum'), gone ? '' : Store.long(all));
+  text($('tl'), gone ? L(`已移除 ${gone.name}`, `Removed ${gone.name}`) : L('今天', 'Today')); text($('sum'), gone ? '' : Store.long(all));
   tools.querySelector('[data-go=undo]').hidden = !gone;
   for (const go_ of ['style', 'add', 'cal']) tools.querySelector(`[data-go=${go_}]`).hidden = !!gone;
 
-  const a = st.activities.find((v) => v.id === cur.id) || {}, key = st.gap ? 'gap' : [...on].join(), nm = Store.title(st);
+  const a = st.activities.find((v) => v.id === cur.id) || {}, key = st.gap ? 'gap' : [...on].join(), nm = st.gap ? L('刚才在做什么？', 'What were you doing?') : Store.title(st);
   if (shownId !== key) { nameEl.classList.remove('in'); void nameEl.offsetWidth; if (shownId) nameEl.classList.add('in'); shownId = key; }
   const nc = st.gap ? 'ask k0' : 'k' + a.color; if (nowEl.className !== nc) nowEl.className = nc;
-  nameEl.classList.toggle('two', theme === 'pixel' && !st.gap && [...nm].reduce((x, c) => x + (c > '\u2e7f' ? 1 : 0.5), 0) > 8); // 字母和符号只占半格
-  text(nameEl, st.gap ? '刚才在做什么？' : nm);
+  nameEl.classList.toggle('two', theme === 'pixel' && wide(nm) > 8);
+  text(nameEl, nm);
   const ct = Store.dur(st.gap ? st.gap.e - st.gap.s : now - cur.s); text(clockEl, ct);
   const c = sum[cur.id] || 0, more = !rest && c - (now - Math.max(cur.s, d0)) >= 1000, s0 = Store.clock(cur.s);
-  text(subEl, st.gap ? { apple: `离开了 ${Store.clock(st.gap.s)} – ${Store.clock(st.gap.e)}`, paper: `离开了\n${Store.clock(st.gap.s)}`, code: `离开 ${Store.clock(st.gap.s)}`, pixel: `离开 ${Store.clock(st.gap.s)}` }[theme]
-    : many ? { apple: `${s0} 起，同时做 ${on.size} 件`, paper: `${s0}\n起`, code: `自 ${s0}`, pixel: `${s0} 起` }[theme]
-    : { apple: `${s0} 开始${more ? `，今天共 ${Store.long(c)}` : ''}`, paper: `${s0}\n开始`, code: `自 ${s0}`, pixel: `${s0} 起` }[theme]);
+  text(subEl, st.gap ? { apple: `${L('离开了', 'Away')} ${Store.clock(st.gap.s)} – ${Store.clock(st.gap.e)}`, paper: `${L('离开了', 'away')}\n${Store.clock(st.gap.s)}`, code: `${L('离开', 'away')} ${Store.clock(st.gap.s)}`, pixel: `${L('离开', 'Away')} ${Store.clock(st.gap.s)}` }[theme]
+    : many ? { apple: L(`${s0} 起，同时做 ${on.size} 件`, `Since ${s0}, ${on.size} at once`), paper: L(`${s0}\n起`, `since\n${s0}`), code: L(`自 ${s0}`, `since ${s0}`), pixel: L(`${s0} 起`, `Since ${s0}`) }[theme]
+    : { apple: L(`${s0} 开始`, `Since ${s0}`) + (more ? L(`，今天共 ${Store.long(c)}`, `, ${Store.long(c)} today`) : ''), paper: L(`${s0}\n开始`, `since\n${s0}`), code: L(`自 ${s0}`, `since ${s0}`), pixel: L(`${s0} 起`, `Since ${s0}`) }[theme]);
   if (T.big === 'dots' && (open || P.v > 0)) dots(big, ct, T.w - 36);
 
   if (open || P.v > 0) {
@@ -170,7 +171,7 @@ function startAdd() {
   if (adding) return;
   adding = true;
   const r = document.createElement('div'), i = document.createElement('input');
-  i.spellcheck = false; i.setAttribute('autocorrect', 'off'); r.className = 'row new'; r.style.height = T.row + 'px'; i.maxLength = 60; i.placeholder = '写下名字，按回车'; r.append(i); if (theme === 'pixel') rowsEl.append(r); else rowsEl.lastElementChild.before(r);
+  i.spellcheck = false; i.setAttribute('autocorrect', 'off'); r.className = 'row new'; r.style.height = T.row + 'px'; i.maxLength = 60; i.placeholder = L('写下名字，按回车', 'Name it, press Enter'); r.append(i); if (theme === 'pixel') rowsEl.append(r); else rowsEl.lastElementChild.before(r);
   size(); render(); scroll = Math.max(0, listFull() - listH()); report(); go();
   api.focus(true); setTimeout(() => i.focus(), 30);
   setTimeout(() => { if (!done && !document.hasFocus()) { stop(false); hold = true; setOpen(false); api.openMain('add'); } }, 500); // 系统不给焦点时，退回大窗口里加
@@ -190,7 +191,7 @@ function remove(i) {
 }
 function pickStyle(v) {
   choosing = v; picks.hidden = !v; tools.hidden = v;
-  if (v && !picks.children.length) for (const t of THEME_IDS) { const b = document.createElement('button'); b.dataset.go = 'theme:' + t; b.textContent = THEMES[t].name; b.classList.toggle('is', t === theme); picks.append(b); }
+  if (v && !picks.children.length) for (const t of THEME_IDS) { const b = document.createElement('button'); b.dataset.go = 'theme:' + t; b.textContent = L(THEMES[t].name, THEMES[t].en); b.classList.toggle('is', t === theme); picks.append(b); }
 }
 function command(w) {
   if (w === 'add') return startAdd();

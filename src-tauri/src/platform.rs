@@ -43,6 +43,7 @@ mod imp {
             let _: () = msg_send![w, setHasShadow: false];
         }
     }
+    pub fn chinese() -> bool { objc2_foundation::NSLocale::preferredLanguages().firstObject().is_some_and(|l| l.to_string().starts_with("zh")) }
     pub fn keep_awake() { // 不让系统把后台计时暂停掉；不影响电脑休眠
         unsafe {
             let info: *mut AnyObject = msg_send![class!(NSProcessInfo), processInfo];
@@ -119,6 +120,7 @@ mod imp {
     // 样式自己改，不走外壳库：它每次改样式都会重新“显示”一次窗口，会抢走你正在用的软件的焦点
     fn style(win: &WebviewWindow, add: WINDOW_EX_STYLE, del: WINDOW_EX_STYLE) { unsafe { let e = GetWindowLongPtrW(h(win), GWL_EXSTYLE); SetWindowLongPtrW(h(win), GWL_EXSTYLE, (e & !(del.0 as isize)) | add.0 as isize); } }
     const NONE: WINDOW_EX_STYLE = WINDOW_EX_STYLE(0);
+    pub fn chinese() -> bool { unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() & 0x3ff == 4 } } // 低 10 位是语种，4 是中文
     pub fn setup_bar(_: &WebviewWindow) {}
     pub fn smooth(_: &WebviewWindow) {}
     pub fn ignore(win: &WebviewWindow, on: bool) { let f = WS_EX_TRANSPARENT | WS_EX_LAYERED; if on { style(win, f, NONE) } else { style(win, NONE, f) } }
@@ -156,6 +158,7 @@ mod imp {
 mod imp { // 只用来在开发机上跑
     use super::*;
     use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
+    pub fn chinese() -> bool { std::env::var("LANG").is_ok_and(|l| l.starts_with("zh")) }
     pub fn setup_bar(_: &WebviewWindow) {}
     pub fn smooth(_: &WebviewWindow) {}
     pub fn keep_awake() {}

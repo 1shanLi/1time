@@ -4,21 +4,21 @@
   <div id="now"><div id="nname"></div><div id="nsub"></div><div id="nclock" class="num"></div><canvas id="ndots"></canvas></div>
   <div class="cap"><span id="span"></span></div>
   <div id="acts"></div>
-  <button id="add"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>加一件事</button>
+  <button id="add"><svg class="i" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg><span data-en="Add something">加一件事</span></button>
   <div id="goneBox" hidden><button id="old"></button><div id="gone" hidden></div></div>
-  <div id="themes" role="group" aria-label="风格"></div>
+  <div id="themes" role="group" aria-label="风格" data-en-label="Style"></div>
 </aside>
 <main>
   <header>
-    <h1 id="title">正在打开…</h1>
-    <div id="zoom" hidden><button data-z="0">看全天</button><button class="ic" data-z="-1" title="缩小" aria-label="缩小"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14M5 7h4"/></svg></button><button class="ic" data-z="1" title="放大看细处（也可以两指捏合，或按住 Ctrl、⌘ 滚动）" aria-label="放大"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14M5 7h4M7 5v4"/></svg></button></div>
-    <button class="ic" id="prev" title="往前（←）" aria-label="往前"><svg class="i" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
-    <button id="today">今天</button>
-    <button class="ic" id="next" title="往后（→）" aria-label="往后"><svg class="i" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
-    <div class="seg" id="mode" role="group" aria-label="时间范围"><button data-v="day">日</button><button data-v="week">周</button><button data-v="month">月</button><button data-v="stat">统计</button></div>
+    <h1 id="title" data-en="Opening…">正在打开…</h1>
+    <div id="zoom" hidden><button data-z="0" data-en="Whole day">看全天</button><button class="ic" data-z="-1" title="缩小" data-en-title="Zoom out" aria-label="缩小" data-en-label="Zoom out"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14M5 7h4"/></svg></button><button class="ic" data-z="1" title="放大看细处（也可以两指捏合，或按住 Ctrl、⌘ 滚动）" data-en-title="Zoom in (or pinch, or hold Ctrl / ⌘ and scroll)" aria-label="放大" data-en-label="Zoom in"><svg class="i" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14M5 7h4M7 5v4"/></svg></button></div>
+    <button class="ic" id="prev" title="往前（←）" data-en-title="Back (←)" aria-label="往前" data-en-label="Back"><svg class="i" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+    <button id="today" data-en="Today">今天</button>
+    <button class="ic" id="next" title="往后（→）" data-en-title="Forward (→)" aria-label="往后" data-en-label="Forward"><svg class="i" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+    <div class="seg" id="mode" role="group" aria-label="时间范围" data-en-label="Time range"><button data-v="day" data-en="Day">日</button><button data-v="week" data-en="Week">周</button><button data-v="month" data-en="Month">月</button><button data-v="stat" data-en="Stats">统计</button></div>
   </header>
   <div id="brief"></div>
-  <div id="said" role="status" hidden><span></span><button id="undo">撤销</button></div>
+  <div id="said" role="status" hidden><span></span><button id="undo" data-en="Undo">撤销</button></div>
   <section id="cal">
     <div id="days"></div>
     <div id="split">
@@ -29,4 +29,4 @@
   <section id="stats" hidden></section>
 </main>
 <div id="pop" hidden></div><div id="tip" hidden></div>
-<script src="api.js"></script><script src="store.js"></script><script src="themes.js"></script><script src="calendar.js"></script><script src="stats.js"></script></body></html>
+<script src="api.js"></script><script src="store.js"></script><script src="i18n.js"></script><script src="themes.js"></script><script src="calendar.js"></script><script src="stats.js"></script></body></html>

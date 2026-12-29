@@ -1,6 +1,6 @@
 {
   "name": "1time",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "常驻桌面角落，记录你正在做哪件事",
   "private": true,
   "scripts": {

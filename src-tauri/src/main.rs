@@ -58,9 +58,9 @@ fn keep_in(w: &tauri::WebviewWindow, placed: bool) {
     if (x, y) != (p.x, p.y) { let _ = w.set_position(tauri::PhysicalPosition::new(x, y)); }
 }
 #[tauri::command]
-async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u8, u8, u8)) -> Result<bool, String> {
+async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, lang: String, bg: (u8, u8, u8)) -> Result<bool, String> {
     if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); return Ok(false) }
-    let mut b = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("main.html".into())).title("1time").visible(false)
+    let mut b = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("main.html".into())).initialization_script(format!("window.LANG='{}'", if lang == "en" { "en" } else { "zh" })).title("1time").visible(false)
         .inner_size(1240.0, 820.0).min_inner_size(900.0, 520.0).background_color(tauri::window::Color(bg.0, bg.1, bg.2, 255));
     b = b.theme(tone(&title));
     let mut placed = false;
@@ -95,8 +95,15 @@ fn show_main(app: AppHandle) {
     let _ = w.show(); let _ = w.set_focus(); bar::dodge(&app);
 }
 
+// ———————————————— 语言 ————————————————
+// 界面里的字在 src/i18n.js，这里只管菜单
+#[tauri::command]
+fn sys_lang() -> &'static str { if platform::chinese() { "zh" } else { "en" } }
+#[tauri::command]
+fn set_lang(app: AppHandle, lang: String, pick: String) { let _ = menus(&app, lang == "en", &pick); }
+
 // ———————————————— 托盘 / 菜单栏 ————————————————
-struct TrayItems { show: CheckMenuItem<Wry>, themes: Vec<(String, CheckMenuItem<Wry>)> }
+struct TrayItems { show: CheckMenuItem<Wry>, login: CheckMenuItem<Wry>, themes: Vec<(String, CheckMenuItem<Wry>)> }
 #[tauri::command]
 fn tray_sync(app: AppHandle, name: String, theme: String, shown: bool) {
     if let Some(t) = app.tray_by_id("tray") { let _ = t.set_tooltip(Some(format!("1time：{name}"))); }
@@ -107,24 +114,41 @@ fn open_folder(app: AppHandle) {
     let d = dir(&app);
     let _ = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else if cfg!(windows) { "explorer" } else { "xdg-open" }).arg(d).spawn();
 }
-fn tray(app: &AppHandle) -> tauri::Result<()> {
+// 换语言时菜单整个重建；勾选状态随后由 tray_sync 补上
+fn menus(app: &AppHandle, en: bool, pick: &str) -> tauri::Result<()> {
+    let l = |zh: &'static str, e: &'static str| if en { e } else { zh };
     let item = |id: &str, t: &str| MenuItem::with_id(app, id, t, true, None::<&str>);
-    let show = CheckMenuItem::with_id(app, "show", "显示小条", true, true, None::<&str>)?;
-    let themes: Vec<(String, CheckMenuItem<Wry>)> = [("code", "代码"), ("pixel", "像素"), ("apple", "Apple"), ("paper", "稿纸")].iter().map(|(id, t)| Ok((id.to_string(), CheckMenuItem::with_id(app, format!("theme:{id}"), t, true, false, None::<&str>)?))).collect::<tauri::Result<_>>()?;
+    let check = |id: &str, t: &str, on: bool| CheckMenuItem::with_id(app, id, t, true, on, None::<&str>);
+    let show = check("show", l("显示小条", "Show the bar"), true)?;
+    let themes: Vec<(String, CheckMenuItem<Wry>)> = [("code", l("代码", "Code")), ("pixel", l("像素", "Pixel")), ("apple", "Apple"), ("paper", l("稿纸", "Paper"))].iter().map(|(id, t)| Ok((id.to_string(), check(&format!("theme:{id}"), t, false)?))).collect::<tauri::Result<_>>()?;
+    let langs: Vec<CheckMenuItem<Wry>> = [("auto", l("跟随系统", "Same as system")), ("zh", "中文"), ("en", "English")].iter().map(|(id, t)| check(&format!("lang:{id}"), t, *id == pick)).collect::<tauri::Result<_>>()?;
     let refs: Vec<&dyn IsMenuItem<Wry>> = themes.iter().map(|(_, i)| i as &dyn IsMenuItem<Wry>).collect();
-    let login = CheckMenuItem::with_id(app, "login", "开机自动打开", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
+    let lrefs: Vec<&dyn IsMenuItem<Wry>> = langs.iter().map(|i| i as &dyn IsMenuItem<Wry>).collect();
+    let login = check("login", l("开机自动打开", "Open at login"), app.autolaunch().is_enabled().unwrap_or(false))?;
     let sep = || PredefinedMenuItem::separator(app);
-    let menu = Menu::with_items(app, &[&item("cal", "打开日历")?, &sep()?, &show, &Submenu::with_items(app, "风格", true, &refs)?, &item("home", "小条回到右下角")?, &login, &item("folder", "打开数据文件夹")?, &sep()?, &item("quit", "退出")?])?;
-    let mut t = TrayIconBuilder::with_id("tray").menu(&menu).show_menu_on_left_click(cfg!(target_os = "macos"));
+    let menu = Menu::with_items(app, &[&item("cal", l("打开日历", "Open calendar"))?, &sep()?, &show, &Submenu::with_items(app, l("风格", "Style"), true, &refs)?, &Submenu::with_items(app, l("语言 Language", "Language 语言"), true, &lrefs)?, &item("home", l("小条回到右下角", "Move the bar back to the corner"))?, &login, &item("folder", l("打开数据文件夹", "Open data folder"))?, &sep()?, &item("quit", l("退出", "Quit"))?])?;
+    if let Some(t) = app.tray_by_id("tray") { t.set_menu(Some(menu))?; }
+    *app.state::<Mutex<Option<TrayItems>>>().lock().unwrap() = Some(TrayItems { show, login, themes });
+    #[cfg(target_os = "macos")] {
+        let p = |t: &str, k: fn(&AppHandle, Option<&str>) -> tauri::Result<PredefinedMenuItem<Wry>>| k(app, Some(t));
+        app.set_menu(Menu::with_items(app, &[
+            &Submenu::with_items(app, "1time", true, &[&p(l("隐藏", "Hide"), PredefinedMenuItem::hide)?, &sep()?, &p(l("退出 1time", "Quit 1time"), PredefinedMenuItem::quit)?])?,
+            &Submenu::with_items(app, l("编辑", "Edit"), true, &[&p(l("剪切", "Cut"), PredefinedMenuItem::cut)?, &p(l("拷贝", "Copy"), PredefinedMenuItem::copy)?, &p(l("粘贴", "Paste"), PredefinedMenuItem::paste)?, &p(l("全选", "Select All"), PredefinedMenuItem::select_all)?])?,
+            &Submenu::with_items(app, l("窗口", "Window"), true, &[&p(l("最小化", "Minimize"), PredefinedMenuItem::minimize)?, &p(l("关闭", "Close"), PredefinedMenuItem::close_window)?])?,
+        ])?)?;
+    }
+    Ok(())
+}
+fn tray(app: &AppHandle) -> tauri::Result<()> {
+    let mut t = TrayIconBuilder::with_id("tray").show_menu_on_left_click(cfg!(target_os = "macos"));
     t = if cfg!(target_os = "macos") { t.icon_templated(tauri::include_image!("../src/assets/trayTemplate@2x.png")) } else { t.icon(tauri::include_image!("../src/assets/tray.png")) };
     t.on_menu_event(move |a, e| match e.id().as_ref() {
         "quit" => { let _ = a.emit("menu", "quit"); let a = a.clone(); std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(1500)); a.exit(0) }); }
-        "login" => { let m = a.autolaunch(); let on = m.is_enabled().unwrap_or(false); let _ = if on { m.disable() } else { m.enable() }; let _ = login.set_checked(m.is_enabled().unwrap_or(false)); }
+        "login" => { let m = a.autolaunch(); let on = m.is_enabled().unwrap_or(false); let _ = if on { m.disable() } else { m.enable() }; if let Some(s) = a.state::<Mutex<Option<TrayItems>>>().lock().unwrap().as_ref() { let _ = s.login.set_checked(m.is_enabled().unwrap_or(false)); } }
         "folder" => open_folder(a.clone()),
         id => { let _ = a.emit("menu", id); }
     }).on_tray_icon_event(|t, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { if !cfg!(target_os = "macos") { let _ = t.app_handle().emit("menu", "open"); } }).build(app)?;
-    *app.state::<Mutex<Option<TrayItems>>>().lock().unwrap() = Some(TrayItems { show, themes });
-    Ok(())
+    menus(app, sys_lang() == "en", "auto")
 }
 #[tauri::command]
 fn open_at_start() -> bool { std::env::var_os("ONETIME_OPEN").is_some() }
@@ -136,18 +160,10 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|a, _, _| { let _ = a.emit("menu", "open"); }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(bar::Shared::default()).manage(Mutex::new(None::<TrayItems>))
-        .invoke_handler(tauri::generate_handler![load, save, open_main, main_tone, show_main, tray_sync, quit, open_at_start, bar::bar_hit, bar::bar_place, bar::bar_focus, bar::bar_show, bar::bar_drag, bar::bar_drop])
+        .invoke_handler(tauri::generate_handler![load, save, open_main, main_tone, show_main, tray_sync, sys_lang, set_lang, quit, open_at_start, bar::bar_hit, bar::bar_place, bar::bar_focus, bar::bar_show, bar::bar_drag, bar::bar_drop])
         .setup(|app| {
             #[cfg(target_os = "macos")] app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let h = &app.handle().clone();
-            #[cfg(target_os = "macos")] {
-                let p = |t: &str, k: fn(&AppHandle, Option<&str>) -> tauri::Result<PredefinedMenuItem<Wry>>| k(h, Some(t));
-                app.set_menu(Menu::with_items(h, &[
-                    &Submenu::with_items(h, "1time", true, &[&p("隐藏", PredefinedMenuItem::hide)?, &PredefinedMenuItem::separator(h)?, &p("退出 1time", PredefinedMenuItem::quit)?])?,
-                    &Submenu::with_items(h, "编辑", true, &[&p("剪切", PredefinedMenuItem::cut)?, &p("拷贝", PredefinedMenuItem::copy)?, &p("粘贴", PredefinedMenuItem::paste)?, &p("全选", PredefinedMenuItem::select_all)?])?,
-                    &Submenu::with_items(h, "窗口", true, &[&p("最小化", PredefinedMenuItem::minimize)?, &p("关闭", PredefinedMenuItem::close_window)?])?,
-                ])?)?;
-            }
             platform::keep_awake();
             let b = WebviewWindowBuilder::new(h, "bar", WebviewUrl::App("bar.html".into())).title("1time").visible(false).inner_size(444.0, 200.0)
                 .decorations(false).transparent(true).shadow(false).resizable(false).maximizable(false).minimizable(false).skip_taskbar(true).always_on_top(true)
@@ -161,7 +177,7 @@ fn main() {
             bar::watch(h.clone());
             Ok(())
         })
-        .build(tauri::generate_context!()).expect("启动失败");
+        .build(tauri::generate_context!()).expect("启动失败 / failed to start");
     app.run(|_a, _e| {
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen { .. } = _e { let _ = _a.emit("menu", "open"); }

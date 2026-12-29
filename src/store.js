@@ -12,6 +12,7 @@
   const IDLE = 'idle';
   const AWAY = 10 * MIN; // 超过这么久没有心跳，视为电脑合上或程序没开
   const SLIP = 3e3; // 点错又马上改：不到 3 秒的一段不留，其余一律按秒记下
+  const L = (zh, en) => (Store.lang === 'en' ? en : zh); // 语言由 i18n.js 设
   const TOUCH = 50; // 两段间隔小于这么久视为相接
 
   // 把一组记录并成互不重叠的时间段 [从, 到]，空闲不算
@@ -297,8 +298,8 @@
   const p2 = (n) => String(n).padStart(2, '0');
   const dur = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 3600) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60); };
   // 看的时候只到分钟：整屏只留大时钟一个在跳。long 用在宽的地方，brief 用在窄格子里
-  const long = (ms) => { const m = Math.floor(Math.max(0, ms) / 6e4), h = Math.floor(m / 60); return h ? `${h}小时${m % 60 ? (m % 60) + '分' : ''}` : m ? m + '分' : '不到1分'; };
-  const brief = (ms) => (ms < 36e5 ? long(ms) : +(Math.floor(ms / 36e4) / 10).toFixed(1) + '小时');
+  const long = (ms) => { const m = Math.floor(Math.max(0, ms) / 6e4), h = Math.floor(m / 60); return h ? h + L('小时', 'h') + (m % 60 ? L('', ' ') + (m % 60) + L('分', 'm') : '') : m ? m + L('分', 'm') : L('不到1分', '<1m'); };
+  const brief = (ms) => (ms < 36e5 ? long(ms) : +(Math.floor(ms / 36e4) / 10).toFixed(1) + L('小时', 'h'));
   const hm = (t) => { const d = new Date(t); return d.getHours() + ':' + p2(d.getMinutes()); };
   const clock = (t) => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()); };
   const monthStart = (t) => { const d = new Date(dayStart(t)); d.setDate(1); return +d; };
@@ -350,7 +351,7 @@
     close(); return out;
   };
   // 正在做的事合起来怎么称呼
-  const title = (d) => { const n = d.live.map((c) => (d.activities.find((a) => a.id === c.id) || {}).name || ''); return n.length > 2 ? `${n[0]} 等 ${n.length} 件` : n.join(' + '); };
+  const title = (d) => { const n = d.live.map((c) => (d.activities.find((a) => a.id === c.id) || {}).name || ''); return n.length > 2 ? L(`${n[0]} 等 ${n.length} 件`, `${n[0]} + ${n.length - 1} more`) : n.join(' + '); };
   // 按时间格子累计，edges 是格子边界；返回每格 { 事: 毫秒 }
   const bucket = (list, edges) => {
     const out = edges.slice(1).map(() => ({}));

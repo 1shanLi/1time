@@ -26,6 +26,9 @@ cliclick m:$((X-150)),$((Y-150)) w:120 m:$X,$((Y-6)) w:70 dd:$X,$((Y-6)); for i 
 pkill -x 1time; sleep 1
 # 日历
 for t in apple pixel code paper; do node test/sample.js $D $t; ONETIME_OPEN=1 ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; shot 09-main-$t; node test/painted.js "$OUT/09-main-$t.png" > $D/painted.txt && break; done; echo "[$t] $(cat $D/painted.txt)"; grep -q 不对 $D/painted.txt && BAD=1; [ $t != paper ] && pkill -x 1time && sleep 1; done
+# 英文界面
+pkill -x 1time; sleep 1; node test/sample.js $D apple en; ONETIME_OPEN=1 ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & node test/ready.js $D; for i in 1 2 3 4 5 6; do sleep 2; shot 10-en-main; node test/painted.js "$OUT/10-en-main.png" > $D/painted.txt && break; done; echo "[英文] $(cat $D/painted.txt)"; grep -q 不对 $D/painted.txt && BAD=1
+pkill -x 1time; sleep 1; ONETIME_DATA=$D "$APP/Contents/MacOS/1time" >> "$OUT/log.txt" 2>&1 & sleep 5; cliclick m:$((X-150)),$((Y-150)) w:100 m:$X,$Y; sleep 1; shot 10-en-bar; away
 # 动画录像和占用
 pkill -x 1time; sleep 1; node test/sample.js $D apple; ONETIME_DATA=$D "$APP/Contents/MacOS/1time" & PID=$!; node test/ready.js $D; sleep 4
 echo "空转占用："; ps -axo pid,rss,%cpu,comm | grep -E "MacOS/1time|WebKit" | grep -v grep; A=$(ps -p $PID -o cputime=); sleep 20; echo "20 秒里主进程用的 CPU 时间：$A → $(ps -p $PID -o cputime=)"

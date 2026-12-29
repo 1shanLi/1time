@@ -1,7 +1,10 @@
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
 const { MIN, IDLE, dayStart, addDays, dur, long, brief, hm, clock, rangeStart, shift } = Store;
-const WD = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+setLang(sessionStorage.lang || window.LANG); // 窗口开着时换了语言，会记在 sessionStorage 里重开一次页面
+const WD = L(['周日', '周一', '周二', '周三', '周四', '周五', '周六'], ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+const MON = L(Array.from({ length: 12 }, (_, i) => i + 1 + '月'), ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+const GAP = L('　', ' · '); // 起止和时长之间
 const DAY = 864e5;
 
 let st = null, only = null, view = 'week', span = 'month', at = Date.now(), lit = null, sel = null, busy = false, showGone = false, sorted = false;
@@ -23,7 +26,7 @@ const cut = (a, z, now, data = st) => Store.slices(data, a, z, now).filter((v) =
 const on = (id) => st.live.some((v) => v.id === id);
 const minuteOf = (t, day) => { if (t <= day) return 0; if (t >= addDays(day, 1)) return 1440; const d = new Date(t); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 const timeAt = (day, min) => { const d = new Date(day); d.setMinutes(Math.round(min)); return +d; };
-const md = (t) => `${new Date(t).getMonth() + 1}月${new Date(t).getDate()}日`;
+const md = (t) => { const d = new Date(t); return MON[d.getMonth()] + L('', ' ') + d.getDate() + L('日', ''); };
 
 // ———————————————— 提示框 ————————————————
 function tip(x, y, kids) {
@@ -34,7 +37,7 @@ function tip(x, y, kids) {
   t.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, x + 14)) + 'px';
   t.style.top = (y + 18 + r.height > innerHeight ? y - r.height - 10 : y + 16) + 'px';
 }
-const allLine = (l) => (Store.together(l) >= 1000 ? [el('div', '', el('span', '', '实际一共'), el('span', 'num', dur(Store.real(l))))] : []); // 有同时做的，各件加起来会比实际多，说明一下
+const allLine = (l) => (Store.together(l) >= 1000 ? [el('div', '', el('span', '', L('实际一共', 'Actual total')), el('span', 'num', dur(Store.real(l))))] : []); // 有同时做的，各件加起来会比实际多，说明一下
 const tipLine = (id, ms, name) => el('div', '', sw(id), el('span', '', name || nameOf(id)), el('span', 'num', dur(ms)));
 
 // ———————————————— 日历：日 / 周 ————————————————
@@ -69,7 +72,7 @@ function mini(list, k) {
   b.style.width = k * 100 + '%'; return b;
 }
 // 起止和时长。跨零点的写明是前一天，时长只算当天，跟这一天的总数对得上
-const span2 = (s, e, live, day) => { const end = addDays(day, 1), out = s < day || e > end; return `${s < day ? '前一天 ' : ''}${hm(s)} – ${live ? '现在' : (e > end ? '第二天 ' : '') + hm(e)}　${out ? '当天 ' : ''}${long(Math.min(e, end) - Math.max(s, day))}`; };
+const span2 = (s, e, live, day) => { const end = addDays(day, 1), out = s < day || e > end; return `${s < day ? L('前一天 ', 'day before ') : ''}${hm(s)} – ${live ? L('现在', 'now') : (e > end ? L('第二天 ', 'next day ') : '') + hm(e)}${GAP}${out ? L('当天 ', '') : ''}${long(Math.min(e, end) - Math.max(s, day))}${out ? L('', ' this day') : ''}`; };
 const yOf = (t, day) => (minuteOf(t, day) / 60) * HOUR;
 const high = (v, day) => { const h = yOf(v.e, day) - yOf(v.s, day); return Math.max(2, h - (v.live || h < 4 ? 0 : 1)); };
 // 太短写不下字的几段：右边留一栏，引一条线把名字写在旁边，挤在一起就依次往下错开
@@ -81,7 +84,7 @@ function sides(list, day, gut) {
   const lines = el('div', 'lines'); lines.style.width = gut + 'px';
   lines.innerHTML = `<svg width="24" height="${H}">${l.map((v, i) => `<path class="${v.ask ? 'k0' : K(v.id)}" d="M0 ${mid(v)}L20 ${ys[i] + LH / 2}"/>`).join('')}</svg>`;
   return [lines, ...l.map((v, i) => {
-    const b = el('button', `side ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}`, el('span', 'num', hm(v.s)), el('span', 'nm', v.ask ? '离开了，在做什么？' : nameOf(v.id)), el('span', 'r num', long(v.e - v.s)));
+    const b = el('button', `side ${v.ask ? 'ask' : K(v.id)}${v.live ? ' live' : ''}`, el('span', 'num', hm(v.s)), el('span', 'nm', v.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(v.id)), el('span', 'r num', long(v.e - v.s)));
     b.style.top = ys[i] + 'px'; b.style.width = gut - 26 + 'px'; mine(b, v); return b;
   })];
 }
@@ -100,7 +103,7 @@ function block(v, day, end, row, gut) {
   const H = up ? room : h;
   if (h >= LINE) {
     if (h > 120 && (!up || room === h)) b.classList.add('tall');
-    const nm = el('span', 'nm', v.ask ? '离开了，在做什么？' : nameOf(v.id)); nm.style.maxHeight = Math.max(1, Math.floor((H - 4) / 16)) * 16 + 'px';
+    const nm = el('span', 'nm', v.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(v.id)); nm.style.maxHeight = Math.max(1, Math.floor((H - 4) / 16)) * 16 + 'px';
     const next = up ? v.of : Math.min(v.of, ...near.map((w) => w.at));
     // 日视图够宽，名字和时间写在同一行；周视图格子窄，够高才在下一行写时长
     const x = el('div', 'x' + (wide ? ' row' : ''), nm, wide ? el('span', 'r num', span2(v.s, v.e, v.live, day)) : H >= 38 && v.of === 1 && $('cols').clientWidth >= 7 * 84 ? el('span', 'r num', brief(v.e - v.s)) : null);
@@ -119,7 +122,7 @@ function mark() { document.querySelectorAll('.b').forEach((b) => b.classList.tog
 
 // ———————————————— 日历：月 ————————————————
 function drawMonth() {
-  const now = Date.now(), a = from(), z = to(), first = Store.weekStart(a), kids = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((w) => el('div', 'w', w));
+  const now = Date.now(), a = from(), z = to(), first = Store.weekStart(a), kids = [...WD.slice(1), WD[0]].map((w) => el('div', 'w', w));
   const days = []; for (let d = first; d < z || new Date(d).getDay() !== 1; d = addDays(d, 1)) days.push([d, cut(d, addDays(d, 1), now)]);
   const most = Math.max(1, ...days.map(([, l]) => Store.real(l)));
   const fits = Math.max(0, Math.min(3, Math.floor((($('month').clientHeight - 30) / (days.length / 7) - 54) / 18))); // 一格放得下几件，整月一页看全
@@ -139,24 +142,24 @@ function drawNow() {
   const now = Date.now(), c = { id: st.live[0].id, s: Store.since(st, st.live[0]) }, n = st.live.length, d0 = dayStart(now), t = c.id === IDLE ? 0 : Store.totals(st, d0, addDays(d0, 1), now)[c.id] || 0;
   $('now').className = K(c.id);
   $('nname').textContent = Store.title(st);
-  $('nsub').textContent = n > 1 ? `${hm(c.s)} 起，同时做 ${n} 件` : `${hm(c.s)} 开始${t - (now - Math.max(c.s, d0)) >= MIN ? `，今天共 ${long(t)}` : ''}`;
+  $('nsub').textContent = n > 1 ? L(`${hm(c.s)} 起，同时做 ${n} 件`, `Since ${hm(c.s)}, ${n} at once`) : L(`${hm(c.s)} 开始`, `Since ${hm(c.s)}`) + (t - (now - Math.max(c.s, d0)) >= MIN ? L(`，今天共 ${long(t)}`, `, ${long(t)} today`) : '');
   $('nclock').textContent = dur(now - c.s);
   if (theme === 'code') dots($('ndots'), dur(now - c.s), $('now').clientWidth - 28, 8);
 }
 const DOTS = '<svg class="i" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>';
-const spanName = () => { const n = Date.now(), is = n >= from() && n < to(), d = new Date(from()); return is ? { day: '今天', week: '这一周', month: '这个月', year: '今年' }[range()] : { day: md(d), week: `${md(d)} – ${md(addDays(to(), -1))}`, month: `${d.getFullYear()}年${d.getMonth() + 1}月`, year: `${d.getFullYear()}年` }[range()]; };
+const spanName = () => { const n = Date.now(), is = n >= from() && n < to(), d = new Date(from()); return is ? L({ day: '今天', week: '这一周', month: '这个月', year: '今年' }, { day: 'Today', week: 'This week', month: 'This month', year: 'This year' })[range()] : { day: md(d), week: `${md(d)} – ${md(addDays(to(), -1))}`, month: L(`${d.getFullYear()}年${d.getMonth() + 1}月`, `${MON[d.getMonth()]} ${d.getFullYear()}`), year: d.getFullYear() + L('年', '') }[range()]; };
 const box_rest = () => $('acts').classList.toggle('rest', on(IDLE)); // 什么都没做时，直接点就行，不用“同时做”
 function drawList() {
   if (sorted) return;
   const now = Date.now(), w = Store.totals(st, from(), to(), now);
-  $('span').textContent = view === 'stat' ? '点一件，开始做' : spanName() + '用时';
+  $('span').textContent = view === 'stat' ? L('点一件，开始做', 'Click one to start') : spanName() + L('用时', '');
   box_rest();
   const live = st.activities.filter((v) => !v.archived), box = $('acts');
   const key = live.map((v) => [v.id, v.name, v.color].join()).join('|');
   if (box.dataset.key !== key) { // 只有事项本身变了才重建，避免每秒打断悬停
     box.dataset.key = key;
     box.replaceChildren(...live.map((v) => {
-      const m = el('button', 'm'); m.innerHTML = DOTS; m.title = '改名、换颜色、移除'; m.setAttribute('aria-label', `修改 ${v.name}`);
+      const m = el('button', 'm'); m.innerHTML = DOTS; m.title = L('改名、换颜色、移除', 'Rename, recolor, remove'); m.setAttribute('aria-label', L(`修改 ${v.name}`, `Edit ${v.name}`));
       const nameBox = el('b', '', v.name);
       const r = el('div', `act k${v.color}`, sw(v.id), el('span', 'w', el('span', 'n', nameBox), el('span', 't num')), el('span', 'ctl', v.id === IDLE ? null : el('button', 'j'), m));
       r.title = v.name; // 按钮会盖住长名字的结尾，停一会儿能看到全名
@@ -167,12 +170,12 @@ function drawList() {
   for (const r of box.children) {
     const id = r.dataset.id, t = r.querySelector('.t'), did = id !== IDLE && w[id] >= 1000, s = did && view !== 'stat' ? long(w[id]) : '', j = r.querySelector('.j'), is = on(id);
     r.classList.toggle('is', is); r.classList.toggle('none', !did && !is); r.classList.toggle('on', id === lit); r.classList.toggle('only', id === only); // 统计页右边已经写了时间，左边不再写一遍
-    if (j) { const x = is ? '停下' : '同时做'; if (j.textContent !== x) j.textContent = x; }
+    if (j) { const x = is ? L('停下', 'Stop') : L('同时做', 'Also do'); if (j.textContent !== x) j.textContent = x; }
     if (t.textContent !== s) t.textContent = s;
   }
   const gone = st.activities.filter((v) => v.archived);
-  $('goneBox').hidden = !gone.length; $('old').textContent = `已移除的事（${gone.length}）`; const past = gone.reduce((x, v) => x + (w[v.id] || 0), 0); if (past >= 1000) $('old').append(el('span', 'num', long(past))); $('gone').hidden = !showGone;
-  if ($('gone').children.length !== gone.length) $('gone').replaceChildren(...gone.map((v) => { const b = el('button', '', el('span', '', v.name), el('span', '', '放回')); b.dataset.id = v.id; b.onclick = () => api.act('restore', v.id); return b; }));
+  $('goneBox').hidden = !gone.length; $('old').textContent = L(`已移除的事（${gone.length}）`, `Removed (${gone.length})`); const past = gone.reduce((x, v) => x + (w[v.id] || 0), 0); if (past >= 1000) $('old').append(el('span', 'num', long(past))); $('gone').hidden = !showGone;
+  if ($('gone').children.length !== gone.length) $('gone').replaceChildren(...gone.map((v) => { const b = el('button', '', el('span', '', v.name), el('span', '', L('放回', 'Put back'))); b.dataset.id = v.id; b.onclick = () => api.act('restore', v.id); return b; }));
 }
 function light(id) {
   if (id === lit) return;
@@ -181,24 +184,26 @@ function light(id) {
 }
 
 function title() {
-  const a = new Date(from()), b = new Date(addDays(to(), -1)), y = `${a.getFullYear()}年`;
-  $('title').textContent = range() === 'day' ? `${y}${md(a)}　${WD[a.getDay()]}` : range() === 'week' ? `${y}${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() + '日' : md(b)}` : range() === 'month' ? `${y}${a.getMonth() + 1}月` : y;
+  const a = new Date(from()), b = new Date(addDays(to(), -1)), y = a.getFullYear() + L('年', ''), y2 = b.getFullYear(), one = a.getMonth() === b.getMonth();
+  if (lang === 'en') { const yr = y2 === new Date().getFullYear() ? '' : `, ${y2}`; $('title').textContent = { day: `${WD[a.getDay()]}, ${md(a)}${yr}`, week: `${md(a)}${+y === y2 ? '' : `, ${y}`} – ${one ? b.getDate() : md(b)}${+y === y2 ? yr : `, ${y2}`}`, month: `${a.toLocaleString('en', { month: 'long' })} ${y}`, year: y }[range()]; return; }
+  $('title').textContent = range() === 'day' ? `${y}${md(a)}　${WD[a.getDay()]}` : range() === 'week' ? `${y}${md(a)} – ${one ? b.getDate() + '日' : md(b)}` : range() === 'month' ? `${y}${a.getMonth() + 1}月` : y;
 }
+const prevName = (k, isNow) => L({ day: '前一天', week: '上一周', month: '上个月', year: '上一年' }, isNow ? { day: 'yesterday', week: 'last week', month: 'last month', year: 'last year' } : { day: 'the day before', week: 'the week before', month: 'the month before', year: 'the year before' })[k];
 // 顶上一行：一共多久、跟上一段比、平均每天、其中同时做的
 const daysIn = (l) => { const s = new Set(); for (const [a, e] of Store.union(l)) for (let d = dayStart(a); d < e; d = addDays(d, 1)) s.add(d); return s.size; };
 function drawBrief() {
   const now = Date.now(), a = from(), z = to(), isNow = now >= a && now < z, l = cut(a, z, now), total = Store.real(l), box = $('brief');
   // 进行中的一周跟上一周的同一时刻比，不拿半周去比整周
   const before = Store.real(cut(shift(range(), a, -1), isNow ? Math.min(a, shift(range(), now, -1)) : a, now)), diff = total - before;
-  const prev = { day: '前一天', week: '上一周', month: '上个月', year: '上一年' }[range()], used = view === 'day' ? 0 : daysIn(l), both = only ? 0 : Store.together(l);
-  const parts = [['all', '一共', long(total)]];
-  if (before >= 1000) parts.push(['cmp', `比${prev}${isNow ? '同一时刻' : ''}${Math.abs(diff) < MIN ? '持平' : diff > 0 ? '多' : '少'}`, Math.abs(diff) < MIN ? '' : long(Math.abs(diff))]);
-  if (used > 1) parts.push(['avg', '平均每天', long(total / used), `有记录的 ${used} 天`]);
-  if (both >= 5 * MIN) parts.push(['both', '其中同时做几件', long(both)]);
+  const prev = prevName(range(), isNow), used = view === 'day' ? 0 : daysIn(l), both = only ? 0 : Store.together(l);
+  const parts = [['all', L('一共', 'Total'), long(total)]], same = Math.abs(diff) < MIN;
+  if (before >= 1000) parts.push(['cmp', L(`比${prev}${isNow ? '同一时刻' : ''}${same ? '持平' : diff > 0 ? '多' : '少'}`, `${same ? 'same as' : 'vs.'} ${prev}${isNow ? ' by now' : ''}`), same ? '' : L('', diff > 0 ? '+' : '−') + long(Math.abs(diff))]);
+  if (used > 1) parts.push(['avg', L('平均每天', 'Daily average'), long(total / used), L(`有记录的 ${used} 天`, `over ${used} days`)]);
+  if (both >= 5 * MIN) parts.push(['both', L('其中同时做几件', 'In parallel'), long(both)]);
   const key = [only, only && nameOf(only), only && act(only).color, ...parts.map((p) => p[0] + p[1] + (p[3] || ''))].join('|');
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    const chip = only && el('button', 'chip ' + K(only), sw(only), el('span', '', nameOf(only)), el('span', 'no', '看全部'));
+    const chip = only && el('button', 'chip ' + K(only), sw(only), el('span', '', nameOf(only)), el('span', 'no', L('看全部', 'Show all')));
     if (chip) chip.onclick = () => look(null);
     box.replaceChildren(...[chip, ...parts.map(([c, k, , more]) => el('span', c, k ? el('span', '', k) : null, el('span', 'num'), more ? el('span', '', more) : null))].filter(Boolean));
   }
@@ -228,13 +233,13 @@ function say(text, rev) {
   $('said').firstChild.textContent = text; $('undo').hidden = rev == null; sayTimer = setTimeout(() => say(), rev == null ? 2000 : 8000);
 }
 async function change(text, ...a) { const r = await api.act(...a); if (r) say(text, st.rev); return r; }
-async function undo() { say((await api.act('undo')) ? '已撤销' : '没有可以撤销的'); }
-const start = (id) => change(id === IDLE ? '都停下了' : st.live.length > 1 ? `只做“${nameOf(id)}”，其余停下了` : on(IDLE) ? `开始做“${nameOf(id)}”` : `换成了“${nameOf(id)}”`, 'switchTo', id);
+async function undo() { say((await api.act('undo')) ? L('已撤销', 'Undone') : L('没有可以撤销的', 'Nothing to undo')); }
+const start = (id) => change(id === IDLE ? L('都停下了', 'Everything stopped') : st.live.length > 1 ? L(`只做“${nameOf(id)}”，其余停下了`, `Only “${nameOf(id)}” now, the rest stopped`) : on(IDLE) ? L(`开始做“${nameOf(id)}”`, `Started “${nameOf(id)}”`) : L(`换成了“${nameOf(id)}”`, `Switched to “${nameOf(id)}”`), 'switchTo', id);
 $('undo').onclick = undo;
 
 // ———————————————— 加、改名、换颜色、排序 ————————————————
 $('add').onclick = () => {
-  const i = el('input'), w = el('div', 'adding', i); i.maxLength = 60; i.spellcheck = false; i.setAttribute('autocorrect', 'off'); i.placeholder = '写下名字，按回车';
+  const i = el('input'), w = el('div', 'adding', i); i.maxLength = 60; i.spellcheck = false; i.setAttribute('autocorrect', 'off'); i.placeholder = L('写下名字，按回车', 'Name it, press Enter');
   $('add').hidden = true; $('add').after(w); i.focus();
   let done = false;
   const close = () => { if (done) return; done = true; const v = i.value; w.remove(); $('add').hidden = false; if (v.trim()) api.act('add', v); };
@@ -255,9 +260,9 @@ function popAct(id, anchor) {
   i.onblur = save;
   const kids = [i];
   if (id !== IDLE) {
-    const colors = el('div', 'colors', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const b = el('button', `k${n}${n === a.color ? ' is' : ''}`); b.setAttribute('aria-label', `颜色 ${n}`); b.onclick = () => { api.act('recolor', id, n); colors.querySelectorAll('button').forEach((x) => x.classList.toggle('is', x === b)); }; return b; }));
-    const rm = el('button', 'o plain', '从列表移除，记录保留'); rm.onclick = () => { i.onblur = null; closePop(); api.act('archive', id); };
-    const see = el('button', 'o plain', only === id ? '看全部' : '只看这件事的记录'); see.onclick = () => { save(); i.onblur = null; look(only === id ? null : id); };
+    const colors = el('div', 'colors', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const b = el('button', `k${n}${n === a.color ? ' is' : ''}`); b.setAttribute('aria-label', L(`颜色 ${n}`, `Color ${n}`)); b.onclick = () => { api.act('recolor', id, n); colors.querySelectorAll('button').forEach((x) => x.classList.toggle('is', x === b)); }; return b; }));
+    const rm = el('button', 'o plain', L('从列表移除，记录保留', 'Remove from the list, records stay')); rm.onclick = () => { i.onblur = null; closePop(); api.act('archive', id); };
+    const see = el('button', 'o plain', only === id ? L('看全部', 'Show all') : L('只看这件事的记录', 'Show only this one')); see.onclick = () => { save(); i.onblur = null; look(only === id ? null : id); };
     kids.push(colors, el('hr'), see, rm);
   }
   $('pop').replaceChildren(...kids); place(anchor); i.focus(); i.select();
@@ -286,7 +291,7 @@ $('acts').addEventListener('pointerdown', (e) => {
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
-$('acts').addEventListener('click', (e) => { const j = e.target.closest('.j'); if (j) { const id = j.closest('.act').dataset.id; return change(on(id) ? `停下了“${nameOf(id)}”` : `“${nameOf(id)}”也在做了`, 'toggle', id); } const m = e.target.closest('.m'); if (m) popAct(m.closest('.act').dataset.id, m); });
+$('acts').addEventListener('click', (e) => { const j = e.target.closest('.j'); if (j) { const id = j.closest('.act').dataset.id; return change(on(id) ? L(`停下了“${nameOf(id)}”`, `Stopped “${nameOf(id)}”`) : L(`“${nameOf(id)}”也在做了`, `Also doing “${nameOf(id)}”`), 'toggle', id); } const m = e.target.closest('.m'); if (m) popAct(m.closest('.act').dataset.id, m); });
 $('acts').addEventListener('contextmenu', (e) => { const r = e.target.closest('.act'); if (r) { e.preventDefault(); popAct(r.dataset.id, r); } });
 $('acts').addEventListener('keydown', (e) => { const r = e.target.closest('.act'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); start(r.dataset.id); } });
 addEventListener('pointerover', (e) => {
@@ -296,7 +301,7 @@ addEventListener('pointerover', (e) => {
 $('cols').addEventListener('pointermove', (e) => {
   const b = e.target.closest('.b, .side');
   if (!b || busy || sel) return tip();
-  tip(e.clientX, e.clientY, [el('b', '', b.dataset.ask ? '离开了，在做什么？' : nameOf(b.dataset.id)), el('div', 'num', `${clock(+b.dataset.s)} – ${b.dataset.live ? '现在' : clock(+b.dataset.e)}　${dur((b.dataset.live ? Date.now() : +b.dataset.e) - b.dataset.s)}`)]);
+  tip(e.clientX, e.clientY, [el('b', '', b.dataset.ask ? L('离开了，在做什么？', 'What were you doing?') : nameOf(b.dataset.id)), el('div', 'num', `${clock(+b.dataset.s)} – ${b.dataset.live ? L('现在', 'now') : clock(+b.dataset.e)}${GAP}${dur((b.dataset.live ? Date.now() : +b.dataset.e) - b.dataset.s)}`)]);
 });
 $('cols').addEventListener('pointerleave', () => tip());
 
@@ -309,15 +314,15 @@ const readTime = (v, near) => { // 接受 9:05、09:05:30、0905、090530
 function popBlock(o, anchor, x) {
   sel = o; busy = true; mark(); light(null); tip();
   const p = $('pop'), A = el('input', 'num'), B = el('input', 'num'), len = el('span', 'len num');
-  const show = () => { A.value = clock(o.s); B.value = o.live ? '现在' : clock(o.e); len.textContent = dur((o.live ? Date.now() : o.e) - o.s); A.classList.remove('bad'); B.classList.remove('bad'); };
+  const show = () => { A.value = clock(o.s); B.value = o.live ? L('现在', 'now') : clock(o.e); len.textContent = dur((o.live ? Date.now() : o.e) - o.s); A.classList.remove('bad'); B.classList.remove('bad'); };
   B.disabled = !!o.live; A.disabled = !!o.ask; if (o.ask) B.disabled = true;
-  A.setAttribute('aria-label', '开始时间'); B.setAttribute('aria-label', '结束时间');
+  A.setAttribute('aria-label', L('开始时间', 'Start time')); B.setAttribute('aria-label', L('结束时间', 'End time'));
   const apply = async (inp) => {
     const s = readTime(A.value, o.s), e = o.live ? Date.now() : readTime(B.value, o.e);
     if (s === Math.floor(o.s / 1000) * 1000 && (o.live || e === Math.floor(o.e / 1000) * 1000)) return show();
     const s2 = s != null && Math.floor(o.s / 1000) * 1000 === s ? o.s : s, e2 = e != null && Math.floor(o.e / 1000) * 1000 === e ? o.e : e;
     if (s2 == null || e2 == null || e2 - s2 < 1000 || e2 > Date.now()) { inp.classList.add('bad'); return; }
-    if (o.block) { if (!(await change('改了时间', 'retime', o.id, o.s, s2, e2))) { inp.classList.add('bad'); return; } }
+    if (o.block) { if (!(await change(L('改了时间', 'Time changed'), 'retime', o.id, o.s, s2, e2))) { inp.classList.add('bad'); return; } }
     o.s = s2; if (!o.live) o.e = e2; show();
     if (o.block && sel === o) { drawGrid(); mark(); }
   };
@@ -325,12 +330,12 @@ function popBlock(o, anchor, x) {
   show();
   const kids = [el('div', 'when', A, '–', B, len), ...st.activities.filter((v) => (!v.archived && (v.id !== IDLE || o.ask)) || v.id === o.id).map((v) => {
     const b = el('button', `o k${v.color}${v.id === o.id ? ' is' : ''}`, sw(v.id), v.name);
-    b.onclick = () => { closePop(); if (!o.block) change(`补记了“${v.name}”`, 'paint', o.s, o.e, v.id); else if (v.id !== o.id) change(`改成了“${v.name}”`, 'reassign', o.id, o.s, v.id); };
+    b.onclick = () => { closePop(); if (!o.block) change(L(`补记了“${v.name}”`, `Logged “${v.name}”`), 'paint', o.s, o.e, v.id); else if (v.id !== o.id) change(L(`改成了“${v.name}”`, `Changed to “${v.name}”`), 'reassign', o.id, o.s, v.id); };
     if (!o.block || v.id === o.id) return b;
-    const j = el('button', 'j', '同时做'); j.title = '那段时间两件一起做，都记上'; j.onclick = () => { closePop(); change(`补上了“${v.name}”`, 'reassign', o.id, o.s, v.id, true); };
+    const j = el('button', 'j', L('同时做', 'Also did')); j.title = L('那段时间两件一起做，都记上', 'Did both at that time, log both'); j.onclick = () => { closePop(); change(L(`补上了“${v.name}”`, `Added “${v.name}” to that time`), 'reassign', o.id, o.s, v.id, true); };
     return el('div', 'pair', b, j);
   })];
-  if (o.block) { const c = el('button', 'o plain', '清除这段记录'); c.onclick = () => { closePop(); change('清除了这段记录', 'erase', o.id, o.s); }; kids.push(el('hr'), c); }
+  if (o.block) { const c = el('button', 'o plain', L('清除这段记录', 'Clear this entry')); c.onclick = () => { closePop(); change(L('清除了这段记录', 'Entry cleared'), 'erase', o.id, o.s); }; kids.push(el('hr'), c); }
   p.replaceChildren(...kids); place(anchor, x);
 }
 function place(anchor, px) { // px：日视图里一段横跨整页，就在点的地方旁边弹出
@@ -364,9 +369,9 @@ $('cols').addEventListener('pointerdown', (e) => {
       const t = Math.min(now, snapTo(day, y(ev), now));
       r = isTop ? [Math.min(t, end - 1000), end] : [s, Math.max(t, s + 1000)];
       const c = new Store(JSON.parse(copy), now); c.retime(id, s, r[0], r[1], now); drawGrid(c.d);
-      tip(ev.clientX, ev.clientY, [el('div', 'num', `${clock(r[0])} – ${b.dataset.live ? '现在' : clock(r[1])}　${dur(r[1] - r[0])}`)]);
+      tip(ev.clientX, ev.clientY, [el('div', 'num', `${clock(r[0])} – ${b.dataset.live ? L('现在', 'now') : clock(r[1])}${GAP}${dur(r[1] - r[0])}`)]);
     };
-    up = () => { busy = false; tip(); document.body.classList.remove('sizing'); if (on && r) change('改了时间', 'retime', id, s, ...r); else if (!on) open(); else draw(); }; // 没拖动就是点了一下，照样打开
+    up = () => { busy = false; tip(); document.body.classList.remove('sizing'); if (on && r) change(L('改了时间', 'Time changed'), 'retime', id, s, ...r); else if (!on) open(); else draw(); }; // 没拖动就是点了一下，照样打开
   } else if (b) {
     up = open;
   } else { // 在空白处拖出一段
@@ -437,7 +442,7 @@ addEventListener('keydown', (e) => {
 });
 
 let theme = '';
-for (const t of THEME_IDS) { const b = el('button', '', THEMES[t].name); b.dataset.t = t; b.onclick = () => api.act('theme', t); $('themes').append(b); }
+for (const t of THEME_IDS) { const b = el('button', '', L(THEMES[t].name, THEMES[t].en)); b.dataset.t = t; b.onclick = () => api.act('theme', t); $('themes').append(b); }
 function setTheme(t) {
   if (t === theme) return;
   theme = t; document.documentElement.dataset.theme = t;
@@ -451,7 +456,7 @@ function pixelSize() {
 }
 document.fonts.addEventListener('loadingdone', () => draw());
 let first = true;
-api.on('state', (v) => { if (first) setTimeout(() => invoke('show_main'), 30); st = v; setTheme(v.theme); first = false; if (said != null && said !== v.rev) say(); draw(); }); // 别处又改了记录，就不再提示撤销上一步
+api.on('state', (v) => { if (v.lang && v.lang !== lang) { sessionStorage.lang = v.lang; location.reload(); return; } if (first) setTimeout(() => invoke('show_main'), 30); st = v; setTheme(v.theme); first = false; if (said != null && said !== v.rev) say(); draw(); }); // 别处又改了记录，就不再提示撤销上一步
 api.on('view', (v) => { if (v === 'add') $('add').click(); });
 // 每秒走一次：正在做的那块、列表里的时间、日历上正在长的那一段
 let drawn = Date.now(); // 年、月不用每秒重画，一分钟一次

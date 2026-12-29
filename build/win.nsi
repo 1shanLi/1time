@@ -13,7 +13,11 @@ RequestExecutionLevel user
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+; 安装界面跟着系统语言，两种都不是就用英文
+!insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
+LangString WV2 ${LANG_ENGLISH} "Installing WebView2…"
+LangString WV2 ${LANG_SIMPCHINESE} "正在安装 WebView2…"
 !define UK "Software\Microsoft\Windows\CurrentVersion\Uninstall\1time"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define WV "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
@@ -44,7 +48,7 @@ Section
   CreateShortcut "$DESKTOP\1time.lnk" "$INSTDIR\1time.exe"
   WriteRegStr HKCU "${UK}" "DisplayName" "1time"
   WriteRegStr HKCU "${UK}" "DisplayIcon" "$INSTDIR\1time.exe"
-  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.5.0"
+  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.6.0"
   WriteRegStr HKCU "${UK}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   ; 界面用系统自带的 WebView2。Win11 和更新过的 Win10 都有，没有才下载
   ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WV}" "pv"
@@ -52,7 +56,7 @@ Section
     ReadRegStr $0 HKCU "Software\${WV}" "pv"
   ${EndIf}
   ${If} $0 == ""
-    DetailPrint "正在安装 WebView2…"
+    DetailPrint "$(WV2)"
     nsExec::Exec 'powershell -NoProfile -Command "Invoke-WebRequest https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile $\"$TEMP\wv2.exe$\"; Start-Process $\"$TEMP\wv2.exe$\" -ArgumentList /silent,/install -Wait"'
   ${EndIf}
 SectionEnd
@@ -64,4 +68,5 @@ Section "Uninstall"
   Delete "$DESKTOP\1time.lnk"
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${UK}"
+  DeleteRegValue HKCU "${RUN}" "1time"
 SectionEnd
