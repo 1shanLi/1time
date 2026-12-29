@@ -54,7 +54,7 @@
 [data-theme=pixel] .b { border-radius: 0; background: var(--d); color: #fff; box-shadow: inset 0 -2px 0 rgba(0,0,0,.28), inset 0 2px 0 var(--c); } [data-theme=pixel] .b .r { color: #fff; opacity: .85; } [data-theme=pixel] .b.on { background: color-mix(in srgb, var(--d) 60%, var(--c)); } [data-theme=pixel] .b.live { background: #f7d9a0; color: #2a1f3d; border-radius: 0; box-shadow: inset 0 4px 0 var(--c); } [data-theme=pixel] .b.live .r { color: #8a4a2e; } [data-theme=pixel] .b.tiny { background: var(--c); box-shadow: none; border-radius: 0; }
 [data-theme=pixel] .b.k0:not(.live):not(.ask) { background: #2f2450; color: var(--soft); box-shadow: none; } [data-theme=pixel] .b.k0:not(.live) .r { color: var(--soft); }
 [data-theme=pixel] #nowline { border-top: 2px solid var(--accent); }
-[data-theme=pixel] #pop, [data-theme=pixel] #tip, [data-theme=pixel] #zoom { box-shadow: var(--panel); border-radius: 0; } [data-theme=pixel] #tip { font-size: var(--s); }
+[data-theme=pixel] #pop, [data-theme=pixel] #tip { box-shadow: var(--panel); border-radius: 0; } [data-theme=pixel] #tip { font-size: var(--s); }
 [data-theme=pixel] .mini { height: 8px; border-radius: 0; }
 [data-theme=pixel] #stats h2 { font-size: 24px; font-weight: 400; line-height: 28px; } [data-theme=pixel] .part { border-top: 2px solid var(--rule); }
 /* 每天一栋楼：楼高是时长，窗户颜色是事项 */
@@ -68,7 +68,7 @@
 /* ———— 稿纸 ———— */
 [data-theme=paper] aside { width: 312px; background: var(--paper); border-right: 1px solid var(--rule); }
 [data-theme=paper] #now { background: none; color: var(--accent); padding: 10px 10px 4px; border-radius: 0; margin: 6px 12px 0; } [data-theme=paper] #nname { font-weight: 400; line-height: 28px; } [data-theme=paper] #nclock { font-size: 50px; line-height: 56px; margin-top: 2px; } [data-theme=paper] #nsub { opacity: 1; color: var(--soft); }
-[data-theme=paper] .act { min-height: 38px; padding: 9px 8px; gap: 14px; } [data-theme=paper] .act .sw, [data-theme=paper] .act:hover .sw { height: 12px !important; margin: 4px 0 !important; } [data-theme=paper] .act.is { font-weight: 400; } [data-theme=paper] .act:hover, [data-theme=paper] .act.on { background: var(--hover); }
+[data-theme=paper] .act { min-height: 38px; padding: 9px 8px; --g: 14px; } [data-theme=paper] .act .sw, [data-theme=paper] .act:hover .sw { height: 12px !important; margin: 4px 0 !important; } [data-theme=paper] .act.is { font-weight: 400; } [data-theme=paper] .act:hover, [data-theme=paper] .act.on { background: var(--hover); }
 [data-theme=paper] .act.is .n { color: var(--accent); }
 [data-theme=paper] .seg, [data-theme=paper] #themes { background: none; box-shadow: none; } [data-theme=paper] .seg button.sel, [data-theme=paper] #themes button.sel { background: none; font-weight: 400; color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
 [data-theme=paper] h1 { font-weight: 400; font-size: 21px; } [data-theme=paper] b, [data-theme=paper] .day.is b, [data-theme=paper] .xs span.is, [data-theme=paper] #tip b, [data-theme=paper] #pop button.o.is { font-weight: 400; } [data-theme=paper] .day.is b, [data-theme=paper] .xs span.is { color: var(--accent); }

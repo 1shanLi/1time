@@ -67,15 +67,15 @@ function drawStats() {
   const pick = el('div', 'seg pick', ...[['week', '按周'], ['month', '按月'], ['year', '按年']].map(([v, t]) => { const b = el('button', v === k ? 'sel' : '', t); b.setAttribute('aria-pressed', v === k); b.onclick = () => { span = v; keep(); draw(); box.scrollTop = 0; }; return b; }));
   const top = (o, was, prev) => { const p = part('时间花在哪', ranking(o, was, prev)); if (Object.keys(was).length) p.firstChild.append(el('span', 'vs', `跟${prev}${isNow ? '同一时刻' : ''}比`)); return p; };
   const o = Store.bucket(l, [0, 1e15])[0], was = Store.bucket(cut(shift(k, a, -1), isNow ? Math.min(a, shift(k, now, -1)) : a, now), [0, 1e15])[0], prev = { week: '上一周', month: '上个月', year: '上一年' }[k];
-  const rest = isNow && !only ? untouched(o, now) : null, gone = rest && part('这段时间没碰的事', rest);
-  if (!l.length) { box.replaceChildren(pick, el('div', 'part blank', `${spanName()}还没有${only ? '这件事的' : ''}记录。`), ...(gone ? [gone] : [])); return; }
+  const rest = isNow && !only ? untouched(o, now) : null, gone = rest && part('这段时间没碰的事', rest), full = (p) => { p.classList.add('full'); return p; };
+  if (!l.length) { box.replaceChildren(pick, el('div', 'part blank full', `${spanName()}还没有${only ? '这件事的' : ''}记录。`), ...(gone ? [full(gone)] : [])); return; }
   const days = []; for (let d = a; d < z; d = addDays(d, 1)) days.push(d);
   const yr = k === 'year', cols = yr ? Array.from({ length: 12 }, (_, i) => shift('month', a, i)) : days, cells = cols.map((d, i) => cut(d, cols[i + 1] || z, now));
   const label = (d, i) => (yr ? i + 1 + '月' : k === 'week' ? WD[new Date(d).getDay()] : i && (i + 1) % 5 ? '' : String(i + 1)), here = isNow ? cols.filter((d) => d <= now).length - 1 : -1;
   box.replaceChildren(...[pick,
-    only ? null : top(o, was, prev), gone,
+    only ? null : gone ? top(o, was, prev) : full(top(o, was, prev)), gone,
     part(yr ? '每个月的时间' : '每天的时间', bars(cells.map((c) => Store.bucket(Store.weigh(c), [0, 1e15])[0]), cols.map(label), { tips: (i) => (yr ? i + 1 + '月' : `${md(cols[i])} ${WD[new Date(cols[i]).getDay()]}`), full: cells, today: here, click: (i) => { at = cols[i]; setView(yr ? 'month' : 'day'); } })),
-    yr ? part('一年里的每一天', yearMap(Store.bucket(w, [...days, z]), days, now)) : null,
-    part('在几点做事', bars(Store.byHour(w), Array.from({ length: 24 }, (_, h) => (h % 3 ? '' : String(h))), { height: 150, tips: (i) => `${i}:00 – ${i + 1}:00，${spanName()}累计` }))].filter(Boolean));
+    part('在几点做事', bars(Store.byHour(w), Array.from({ length: 24 }, (_, h) => (h % 3 ? '' : String(h))), { tips: (i) => `${i}:00 – ${i + 1}:00，${spanName()}累计` })),
+    yr ? full(part('一年里的每一天', yearMap(Store.bucket(w, [...days, z]), days, now))) : null].filter(Boolean));
   box.scrollTop = keepTop;
 }

@@ -8,7 +8,7 @@ const place = () => { const p = prefs(); return { side: p.side || 'right', dx: p
 
 function saveNow() { clearTimeout(saveTimer); saveTimer = 0; const text = JSON.stringify(store.d, null, 1); return (saving = saving.then(() => invoke('save', { text })).catch((e) => console.error('保存失败', e))); }
 const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 150); };
-const snapshot = () => ({ activities: store.d.activities, sessions: store.d.sessions, live: store.d.live, gap: store.d.gap, theme: themeNow() });
+const snapshot = () => ({ activities: store.d.activities, sessions: store.d.sessions, live: store.d.live, gap: store.d.gap, theme: themeNow(), rev: store.rev });
 function push() {
   const s = snapshot(); api.tell('state', s); if (mainReady) emit('state', s);
   invoke('tray_sync', { name: Store.title(store.d), theme: themeNow(), shown: !prefs().hidden });

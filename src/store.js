@@ -49,7 +49,7 @@
           seen: now,
         };
       }
-      this.undoStack = [];
+      this.undoStack = []; this.rev = 0; // rev：记录改过几次
       if (!this.d.sessions) this.d.sessions = [];
       for (const a of this.d.activities) if (a.color == null) a.color = a.id === IDLE ? 0 : this._freeColor();
       if (!this.d.activities.some((a) => a.id === IDLE)) this.d.activities.push({ id: IDLE, name: '空闲' });
@@ -71,12 +71,14 @@
     activity(id) { return this.d.activities.find((a) => a.id === id); }
 
     snap() {
+      this.rev++;
       this.undoStack.push(JSON.stringify([this.d.sessions, this.d.live, this.d.gap]));
       if (this.undoStack.length > 60) this.undoStack.shift();
     }
     undo() {
       const s = this.undoStack.pop();
       if (!s) return false;
+      this.rev++;
       [this.d.sessions, this.d.live, this.d.gap] = JSON.parse(s);
       return true;
     }

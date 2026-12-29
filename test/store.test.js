@@ -168,3 +168,9 @@ test('同时做时，各种统计口径都等于实际过去的时间', () => {
   near(Store.bucket(w, edges).reduce((x, o) => x + sum(o), 0), total); near(Store.byHour(w).reduce((x, o) => x + sum(o), 0), total);
   const each = Store.totals(s.d, a, b, t + 1000); delete each.idle; if (!(sum(each) > total)) throw Error('应当有同时做的');
 });
+
+test('记录每改一次 rev 就变，撤销也算；没改成就不变', () => {
+  const s = fresh(), r = [s.rev];
+  s.switchTo('a1', at(0)); r.push(s.rev); s.switchTo('a1', at(1)); r.push(s.rev); s.toggle('a2', at(2)); r.push(s.rev); s.undo(); r.push(s.rev);
+  eq(r, [0, 1, 1, 2, 3]); eq(lives(s), [['a1', 0]]);
+});

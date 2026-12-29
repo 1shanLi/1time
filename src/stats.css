@@ -41,3 +41,12 @@
 .key { display: flex; gap: 14px 18px; flex-wrap: wrap; margin-top: 14px; font-size: var(--s); color: var(--mid); }
 .key span.o { display: flex; gap: 6px; align-items: center; } .key .sw { width: 8px; height: 8px; border-radius: 2px; }
 .key.lv { gap: 4px; align-items: center; justify-content: flex-end; } .key.lv i { width: 11px; height: 11px; border-radius: 2.5px; }
+
+/* 窗口够宽就分两栏，按周、按月一页看完 */
+@media (min-width: 1100px) {
+  #stats { display: grid; grid-template-columns: minmax(0, 700px) minmax(0, 500px); column-gap: 48px; align-content: start; padding-bottom: 20px; }
+  #stats > .pick, #stats > .full { grid-column: 1 / -1; } #stats > .part { max-width: none; padding-bottom: 18px; }
+  #stats > .part:nth-child(2):not(.full) + .part { border-top: 0; padding-top: 8px; }
+  .rank > * { min-height: 32px; } .rank .n { width: 42%; } .rank .d { width: 116px; }
+  [data-theme=apple] #stats { column-gap: 12px; } [data-theme=apple] #stats > .part:nth-child(2):not(.full) + .part { padding-top: 20px; }
+}
