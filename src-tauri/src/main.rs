@@ -41,22 +41,34 @@ struct Bounds { x: f64, y: f64, width: f64, height: f64 }
 fn tone(t: &str) -> Option<tauri::Theme> { match t { "dark" => Some(tauri::Theme::Dark), "light" => Some(tauri::Theme::Light), _ => None } }
 #[tauri::command]
 async fn main_tone(app: AppHandle, title: String) { if let Some(w) = app.get_webview_window("main") { let _ = w.set_theme(tone(&title)); } }
+// 日历靠窗口大小来放下一整天，所以窗口不能比屏幕能用的地方大，不然底下几个小时会被任务栏挡住。自己摆过的位置，放得下就不动
+fn keep_in(w: &tauri::WebviewWindow, placed: bool) {
+    let Some(m) = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten()) else { return };
+    let (Ok(p), Ok(o), Ok(i)) = (w.outer_position(), w.outer_size(), w.inner_size()) else { return };
+    let r = m.work_area();
+    let one = |at: i32, len: u32, from: i32, room: u32| { let n = len.min(room); (if placed && n == len { at } else { at.clamp(from, from + (room - n) as i32) }, n) };
+    let ((x, ow), (y, oh)) = (one(p.x, o.width, r.position.x, r.size.width), one(p.y, o.height, r.position.y, r.size.height));
+    if (ow, oh) != (o.width, o.height) { let _ = w.set_size(tauri::PhysicalSize::new(ow - (o.width - i.width), oh - (o.height - i.height))); }
+    if (x, y) != (p.x, p.y) { let _ = w.set_position(tauri::PhysicalPosition::new(x, y)); }
+}
 #[tauri::command]
 async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u8, u8, u8)) -> Result<bool, String> {
     if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); return Ok(false) }
     let mut b = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("main.html".into())).title("在做").visible(false)
-        .inner_size(1240.0, 820.0).min_inner_size(900.0, 520.0).center().background_color(tauri::window::Color(bg.0, bg.1, bg.2, 255));
+        .inner_size(1240.0, 820.0).min_inner_size(900.0, 520.0).background_color(tauri::window::Color(bg.0, bg.1, bg.2, 255));
     b = b.theme(tone(&title));
+    let mut placed = false;
     if let Some(r) = bounds {
-        let seen = app.available_monitors().unwrap_or_default().iter().any(|m| {
+        placed = app.available_monitors().unwrap_or_default().iter().any(|m| {
             let (s, p, z) = (m.scale_factor(), m.position(), m.size()); let (x, y, w, h) = (p.x as f64 / s, p.y as f64 / s, z.width as f64 / s, z.height as f64 / s);
             r.x < x + w - 80.0 && r.x + r.width > x + 80.0 && r.y >= y - 10.0 && r.y < y + h - 80.0
         });
         b = b.inner_size(r.width.max(900.0), r.height.max(520.0));
-        if seen { b = b.position(r.x, r.y); }
+        if placed { b = b.position(r.x, r.y); }
     }
+    if !placed { b = b.center(); } // 居中会盖过指定的位置，只在没有位置时用
     let w = b.build().map_err(|e| e.to_string())?;
-    platform::smooth(&w);
+    platform::smooth(&w); keep_in(&w, placed);
     let a = app.clone();
     w.clone().on_window_event(move |e| match e {
         WindowEvent::CloseRequested { .. } => {
