@@ -90,3 +90,4 @@
  [data-theme=code] .mini { border-radius: 0; }
  [data-theme=pixel] .act.is .j { color: #8a4a2e; } [data-theme=pixel] .act .j { color: #e2d6f2; }
 [data-theme=paper] #brief { padding-top: 6px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+@media (max-height: 720px) { [data-theme=pixel] .act { min-height: 36px; padding: 6px 10px; } }

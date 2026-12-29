@@ -15,8 +15,8 @@ cliclick m:$((X-200)),$((Y-200)) w:200 m:$X,$Y; sleep 1; shot 02-open; echo "展
 # 面板高 142+74+9*42+14=608，第 k 行中心
 row() { echo $((B-10-608+63+42*($1-1)+21)); }
 cliclick m:$((R-250)),$(row 2) w:200 c:.; sleep 1; node test/show.js $D 点第2行 a2 || BAD=1; shot 03-switched; echo "点击后前台：$(front)"
-# 第 4 行的“同时做”，面板留着，两件都亮
-away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-250)),$(row 4) w:200 m:$((R-79)),$(row 4) w:200 c:.; sleep 1; node test/show.js $D 第4行同时做 a2+a4 || BAD=1; shot 03-parallel
+# 第 4 行的“同时做”，面板没收起，接着点，两件都亮
+cliclick m:$((R-250)),$(row 4) w:200 m:$((R-79)),$(row 4) w:200 c:.; sleep 1; node test/show.js $D 第4行同时做 a2+a4 || BAD=1; shot 03-parallel
 away; cliclick m:$((X-200)),$((Y-200)) w:100 m:$X,$Y w:800 m:$((R-83)),$((B-10-608+23)) w:300; shot 04-tools
 cliclick c:.; sleep 1; cliclick t:hello; sleep 0.5; shot 05-typing; cliclick kp:return; sleep 0.4; cliclick t:second kp:return; sleep 0.5; cliclick kp:esc; sleep 0.5; node test/show.js $D 连加两件; echo "打字后前台：$(front)"
 away

@@ -18,12 +18,12 @@ pub struct Hit { rect: R, open: bool, pill: f64, pill_h: f64, panel: f64, full: 
 struct Geo { w: f64, h: f64, side: String, up: bool, inset: f64, #[serde(rename = "pillV")] pill_v: f64, max: f64, width: f64, s: f64 }
 
 struct Slide { t0: Instant, from: (f64, f64), to: (f64, f64) }
-pub struct Bar { place: Place, screens: Vec<Display>, pill: (f64, f64, f64, f64), hit: Option<Hit>, frame: Rect, s: f64, geo: Option<Geo>, inside: bool, drag: Option<(f64, f64)>, slide: Option<Slide>, last: (f64, f64), shown: bool }
+pub struct Bar { place: Place, screens: Vec<Display>, pill: (f64, f64, f64, f64), hit: Option<Hit>, frame: Rect, s: f64, geo: Option<Geo>, inside: bool, drag: Option<(f64, f64)>, slide: Option<Slide>, last: (f64, f64), shown: bool, away: bool }
 pub struct Shared(pub Mutex<Bar>);
 
 impl Default for Shared {
     fn default() -> Self {
-        Shared(Mutex::new(Bar { place: Place { side: "right".into(), dx: MARGIN, vside: "bottom".into(), dy: MARGIN, display: None }, screens: vec![], pill: (160.0, 44.0, 372.0, 600.0), hit: None, frame: Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, s: 1.0, geo: None, inside: false, drag: None, slide: None, last: (0.0, 0.0), shown: false }))
+        Shared(Mutex::new(Bar { place: Place { side: "right".into(), dx: MARGIN, vside: "bottom".into(), dy: MARGIN, display: None }, screens: vec![], pill: (160.0, 44.0, 372.0, 600.0), hit: None, frame: Rect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, s: 1.0, geo: None, inside: false, drag: None, slide: None, last: (0.0, 0.0), shown: false, away: false }))
     }
 }
 fn lock(app: &AppHandle) -> MutexGuard<'_, Bar> { app.state::<Shared>().inner().0.lock().unwrap_or_else(|e| e.into_inner()) }
@@ -39,6 +39,13 @@ impl Bar {
         let x = if p.side == "right" { wa.x + wa.w - p.dx - w } else { wa.x + p.dx };
         let y = if p.vside == "bottom" { wa.y + wa.h - p.dy - h } else { wa.y + p.dy };
         (clamp(x, wa.x + MARGIN, wa.x + wa.w - w - MARGIN), clamp(y, wa.y + MARGIN, wa.y + wa.h - h - MARGIN))
+    }
+    // 小条现在在屏幕上的位置
+    fn pill_now(&self) -> Option<Rect> {
+        let (g, s, (w, h, ..)) = (self.geo.as_ref()?, self.s, self.pill);
+        let x = self.frame.x + (if g.side == "right" { g.w - g.inset - w } else { g.inset }) * s;
+        let y = self.frame.y + (if g.up { g.h - g.pill_v - h } else { g.pill_v }) * s;
+        Some(Rect { x, y, w: w * s, h: h * s })
     }
 }
 fn css(r: Rect, s: f64) -> Rect { Rect { x: r.x / s, y: r.y / s, w: r.w / s, h: r.h / s } }
@@ -60,9 +67,25 @@ fn layout_now(app: &AppHandle) {
     let f = Rect { x: left.round(), y: top.round(), w: panel + SHADOW * 2.0, h: (bottom - top).round() };
     let geo = Geo { w: f.w, h: f.h, side: b.place.side.clone(), up, inset: SHADOW, pill_v: (if up { f.y + f.h - y - ph } else { y - f.y }).round(), max, width: panel, s: d.s };
     let u = Rect { x: (f.x * d.s).round(), y: (f.y * d.s).round(), w: (f.w * d.s).round(), h: (f.h * d.s).round() };
-    b.s = d.s; b.geo = Some(geo.clone());
+    let first = b.geo.is_none(); b.s = d.s; b.geo = Some(geo.clone());
     if b.frame != u { b.frame = u; drop(b); os::set_frame(&w, u); } else { drop(b); }
     let _ = app.emit("layout", geo);
+    if first { dodge(app); }
+}
+// 日历窗口在最前面、又正好被小条压住时，小条先让开（日历左上角写着同样的事）；换到别的软件或关掉日历就回来
+pub fn dodge(app: &AppHandle) {
+    on_main(app, |a| {
+        let front = a.get_webview_window("main").filter(|m| m.is_visible().unwrap_or(false) && m.is_focused().unwrap_or(false) && !m.is_minimized().unwrap_or(false));
+        let area = front.and_then(|m| { let k = if cfg!(target_os = "macos") { m.scale_factor().ok()? } else { 1.0 }; let (p, z) = (m.outer_position().ok()?, m.outer_size().ok()?); Some(Rect { x: p.x as f64 / k, y: p.y as f64 / k, w: z.width as f64 / k, h: z.height as f64 / k }) });
+        let Some(w) = win(a) else { return };
+        let mut b = lock(a);
+        if b.drag.is_some() || b.slide.is_some() { return }
+        let away = area.is_some_and(|r| b.pill_now().is_some_and(|p| p.x < r.x + r.w && p.x + p.w > r.x && p.y < r.y + r.h && p.y + p.h > r.y));
+        if away == b.away { return }
+        b.away = away; b.inside = false; drop(b);
+        if away { os::ignore(&w, true); let _ = a.emit("mouse", Mouse { inside: false, x: -1.0, y: -1.0 }); }
+        let _ = a.emit("away", away);
+    });
 }
 
 #[tauri::command]
@@ -88,10 +111,7 @@ pub fn bar_drag(app: AppHandle) {
 pub fn bar_drop(app: AppHandle) {
     let mut b = lock(&app);
     if b.drag.take().is_none() { return }
-    let (Some(g), s, (pw, ph, ..)) = (b.geo.clone(), b.s, b.pill) else { return };
-    // 小条现在在屏幕上的位置
-    let px = b.frame.x + (if g.side == "right" { g.w - g.inset - pw } else { g.inset }) * s;
-    let py = b.frame.y + (if g.up { g.h - g.pill_v - ph } else { g.pill_v }) * s;
+    let (Some(Rect { x: px, y: py, .. }), s, (pw, ph, ..)) = (b.pill_now(), b.s, b.pill) else { return };
     let (cx, cy) = (px + pw * s / 2.0, py + ph * s / 2.0);
     let away = |d: &Display| { let r = d.work; (r.x - cx).max(cx - r.x - r.w).max(0.0).hypot((r.y - cy).max(cy - r.y - r.h).max(0.0)) };
     let Some(d) = b.screens.iter().min_by(|a, c| away(a).total_cmp(&away(c))).cloned() else { return };
@@ -127,7 +147,7 @@ fn step(app: &AppHandle) -> u64 {
     let Some(w) = win(app) else { return 200 };
     let (cx, cy) = os::cursor(&w);
     let mut b = lock(app);
-    if !b.shown { return 100 }
+    if !b.shown || b.away { return 100 }
     if let Some((ox, oy)) = b.drag { move_to(app, &mut b, cx - ox, cy - oy); return 7 }
     if let Some(s) = &b.slide {
         let k = (s.t0.elapsed().as_secs_f64() / 0.13).min(1.0); let e = 1.0 - (1.0 - k).powi(3);

@@ -1,6 +1,7 @@
 html, body { height: 100%; background: transparent; }
 [hidden] { display: none !important; }
 #card { position: absolute; overflow: hidden; background: var(--paper); visibility: hidden; font-size: var(--fs); }
+#card { transition: opacity .14s ease-out; } .away #card { opacity: 0; }
 /* --p 从 0（收起）到 1（展开） */
 #now { position: absolute; overflow: hidden; }
 #card.up #now { bottom: 0; } #card.down #now { top: 0; }

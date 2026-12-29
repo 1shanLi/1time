@@ -22,7 +22,7 @@ $n = (Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1
 "前台：$(Front)"; Shot 01-pill
 MoveTo ($X - 200) ($Y - 200); MoveTo $X $Y; Start-Sleep 1; Shot 02-open; "展开后前台：$(Front)"
 MoveTo ($R - 250) (Row 2); Start-Sleep -Milliseconds 200; Clk; Start-Sleep 1; node test/show.js $D 点第2行 a2; if ($LASTEXITCODE) { $bad = 1 }; "点击后前台：$(Front)"
-MoveTo 300 300; Start-Sleep 1; MoveTo $X $Y; Start-Sleep 1; MoveTo ($R - 250) (Row 4); Start-Sleep -Milliseconds 200; MoveTo ($R - 79) (Row 4); Start-Sleep -Milliseconds 200; Clk; Start-Sleep 1; node test/show.js $D 第4行同时做 a2+a4; if ($LASTEXITCODE) { $bad = 1 }; Shot 03-parallel
+MoveTo ($R - 250) (Row 4); Start-Sleep -Milliseconds 200; MoveTo ($R - 79) (Row 4); Start-Sleep -Milliseconds 200; Clk; Start-Sleep 1; node test/show.js $D 第4行同时做 a2+a4; if ($LASTEXITCODE) { $bad = 1 }; Shot 03-parallel
 MoveTo 300 300; Start-Sleep 1; MoveTo $X $Y; Start-Sleep 1; MoveTo ($R - 83) ($B - 10 - 608 + 23); Start-Sleep -Milliseconds 300; Shot 04-tools; Clk; Start-Sleep 1
 [Windows.Forms.SendKeys]::SendWait('hello'); Start-Sleep -Milliseconds 500; Shot 05-typing; [Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 400; [Windows.Forms.SendKeys]::SendWait('second{ENTER}'); Start-Sleep -Milliseconds 500; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500; node test/show.js $D 连加两件; "打字后前台：$(Front)"; MoveTo 300 300; Start-Sleep 1
 foreach ($t in 'code', 'pixel', 'paper') { Go $t; MoveTo ($X - 150) ($Y - 150); MoveTo $X $Y; Start-Sleep 1; Shot "06-$t"; MoveTo 300 300; Start-Sleep 1 }

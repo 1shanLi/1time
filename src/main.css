@@ -1,6 +1,6 @@
 html, body { height: 100%; background: var(--paper); }
 body { display: flex; }
-#scroll, #stats, aside, #month, #pop { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--soft) 45%, transparent) transparent; }
+#scroll, #stats, aside, #acts, #month, #pop { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--soft) 45%, transparent) transparent; }
 :focus-visible { outline: 2px solid var(--soft); outline-offset: 1px; }
 [hidden] { display: none !important; }
 
@@ -11,7 +11,7 @@ aside { width: 296px; flex: none; background: var(--side); border-right: 1px sol
 #nsub { font-size: var(--s); opacity: .82; margin-top: 1px; }
 #nclock { font-size: 42px; line-height: 46px; margin-top: 8px; }
 .cap { padding: 16px 20px 4px; color: var(--soft); font-size: var(--s); }
-#acts { padding: 0 12px; }
+#acts { padding: 2px 12px; margin: -2px 0; flex: 0 1 auto; min-height: 140px; overflow: hidden auto; } /* 窗口矮时只滑这一段，底下的按钮一直看得见 */
 .act { position: relative; min-height: 34px; padding: 7px 8px; border-radius: var(--r); display: flex; --g: 10px; gap: var(--g); align-items: flex-start; line-height: 20px; }
 .act .w { flex: 1; min-width: 0; display: flex; gap: var(--g); }
 .act .sw { margin: 5px 0; transition: height .14s ease-out, margin .14s ease-out; }

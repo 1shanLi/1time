@@ -75,7 +75,8 @@ async fn open_main(app: AppHandle, bounds: Option<Bounds>, title: String, bg: (u
             let s = w.scale_factor().unwrap_or(1.0);
             if let (Ok(p), Ok(z)) = (w.outer_position(), w.inner_size()) { if !w.is_minimized().unwrap_or(false) { let _ = a.emit("main-bounds", Bounds { x: p.x as f64 / s, y: p.y as f64 / s, width: z.width as f64 / s, height: z.height as f64 / s }); } }
         }
-        WindowEvent::Destroyed => { #[cfg(target_os = "macos")] let _ = a.set_activation_policy(tauri::ActivationPolicy::Accessory); }
+        WindowEvent::Focused(_) | WindowEvent::Moved(_) | WindowEvent::Resized(_) => bar::dodge(&a),
+        WindowEvent::Destroyed => { bar::dodge(&a); #[cfg(target_os = "macos")] let _ = a.set_activation_policy(tauri::ActivationPolicy::Accessory); }
         _ => {}
     });
     Ok(true)
@@ -85,7 +86,7 @@ fn show_main(app: AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
     if w.is_visible().unwrap_or(false) { return } // 已经露面就不再抢焦点
     #[cfg(target_os = "macos")] let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
-    let _ = w.show(); let _ = w.set_focus();
+    let _ = w.show(); let _ = w.set_focus(); bar::dodge(&app);
 }
 
 // ———————————————— 托盘 / 菜单栏 ————————————————

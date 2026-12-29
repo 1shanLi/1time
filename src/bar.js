@@ -198,10 +198,11 @@ function command(w) {
   if (w === 'undo') { if (gone) api.act('restore', gone.id); gone = null; return; }
   if (w.startsWith('theme:')) { grace = 1600; return api.act('theme', w.slice(6)); } // 换风格后面板大小会变，多留一会儿方便接着换
   if (w[0] === 'x') return remove(+w.slice(1));
-  if (w[0] === 'p') { const a = rows[+w.slice(1)]; return a && api.act('toggle', a.id); } // 面板留着，看得到几件都亮着
+  if (w[0] === 'p') { const a = rows[+w.slice(1)]; stay(); return a && api.act('toggle', a.id); }
   hold = true; setOpen(false); api.openMain(w);
 }
 
+const stay = () => { grace = 900; }; // 点完面板留着，好接着点别的；手滑出去一下也不马上收，鼠标移开才收
 function leave() { clearTimeout(timer); timer = setTimeout(() => { if (!adding) setOpen(false); }, grace); grace = 160; }
 api.on('mouse', (v) => {
   m = v;
@@ -233,12 +234,9 @@ const end = (e) => {
   const w = what(e.clientX, e.clientY);
   if (w == null) return;
   if (typeof w === 'string') return command(w);
-  hold = true; clearTimeout(timer);
-  const id = rows[w].id;
-  if (st.gap) { api.act('answerGap', id); setTimeout(() => setOpen(false), 120); return; }
-  const same = st.live.length === 1 && st.live[0].id === id;
-  if (!same) api.act('switchTo', id);
-  setTimeout(() => setOpen(false), same ? 0 : theme === 'pixel' || theme === 'paper' ? 220 : 100); // 先看到换成新的一件，再收起
+  const id = rows[w].id; stay();
+  if (st.gap) return api.act('answerGap', id);
+  if (st.live.length > 1 || st.live[0].id !== id) api.act('switchTo', id);
 };
 addEventListener('pointerup', end);
 addEventListener('pointercancel', end);
@@ -247,6 +245,7 @@ addEventListener('contextmenu', (e) => e.preventDefault());
 
 let first = true;
 api.on('layout', (v) => { g = v; if (st) { render(); size(); draw(); if (!v.dragging) report(); } });
+api.on('away', (v) => document.body.classList.toggle('away', v)); // 日历在最前面又被小条压住时，小条先让开
 api.on('state', (v) => {
   const n = rows.length; st = v; render();
   if (first && g) { first = false; WID.v = WID.to; report(); }
