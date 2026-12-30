@@ -35,7 +35,7 @@ body:
       description: |
         Mac 在“应用程序”里选中 1time 按 ⌘I；Windows 在“设置 → 应用”里看。
         On a Mac, select 1time in Applications and press ⌘I. On Windows, look in Settings → Apps.
-      placeholder: "0.7.0"
+      placeholder: "0.7.1"
     validations: { required: true }
   - type: input
     id: screen
