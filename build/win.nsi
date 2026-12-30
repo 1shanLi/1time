@@ -48,7 +48,7 @@ Section
   CreateShortcut "$DESKTOP\1time.lnk" "$INSTDIR\1time.exe"
   WriteRegStr HKCU "${UK}" "DisplayName" "1time"
   WriteRegStr HKCU "${UK}" "DisplayIcon" "$INSTDIR\1time.exe"
-  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.7.0"
+  WriteRegStr HKCU "${UK}" "DisplayVersion" "0.7.1"
   WriteRegStr HKCU "${UK}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   ; 界面用系统自带的 WebView2。Win11 和更新过的 Win10 都有，没有才下载
   ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WV}" "pv"
