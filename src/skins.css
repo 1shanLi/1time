@@ -27,7 +27,7 @@
 [data-theme=code] .seg, [data-theme=code] #themes { background: none; box-shadow: inset 0 0 0 1px var(--rule); } [data-theme=code] .seg button.sel, [data-theme=code] #themes button.sel { background: var(--ink); color: var(--paper); box-shadow: none; }
 [data-theme=code] h1::before { content: '~/1time '; color: var(--c3); font-weight: 400; }
 [data-theme=code] .b { border-radius: 0; border-top: 1px solid var(--c); } [data-theme=code] .b .nm { color: var(--c); } [data-theme=code] .b.tiny { border: 0; border-radius: 0; } [data-theme=code] .b.live { background: var(--d); border-radius: 0; } [data-theme=code] .b.live .nm, [data-theme=code] .b.live .r { color: #10211c; } [data-theme=code] .b.k0:not(.live) { border-color: var(--rule); box-shadow: none; } [data-theme=code] .b.k0:not(.live) .nm { color: var(--soft); }
-[data-theme=code] #cols { background: repeating-linear-gradient(to bottom, #262b38 0 1px, transparent 1px var(--hour)); } [data-theme=code] .col { border-left: 1px dashed #2b3140; }
+[data-theme=code] #rules { --line: #262b38; } [data-theme=code] .col { border-left: 1px dashed #2b3140; }
 [data-theme=code] #nowline { border-top: 1px dashed var(--ink); }
 [data-theme=code] #pop button.o.is { color: var(--c); } [data-theme=code] #pop .colors button { border-radius: 0; }
 /* 当天的流水画成提交记录 */
@@ -98,3 +98,4 @@
 [data-theme] .b.plan.on { background: color-mix(in srgb, var(--c) 16%, var(--paper)); }
 [data-theme] .b.plan.run { border-top: 0; } [data-theme=apple] .b.plan.run { border-radius: 0 0 7px 7px; }
 [data-theme] .b.plan.tiny { border-width: 1px; }
+[data-theme=pixel] .beside { height: 13px; line-height: 13px; font-size: var(--s); }

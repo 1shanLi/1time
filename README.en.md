@@ -97,9 +97,9 @@ From left to right:
 
 ## Calendar
 
-The bar is for now; the calendar is for what's behind you, and for planning what's next. Open it and the whole day, midnight to midnight, is on one page with no scrolling. Weeks and months fit on one page too.
+The bar is for now; the calendar is for what's behind you, and for planning what's next. Open it and the whole day is on one page with no scrolling. Weeks and months fit on one page too. Early hours with nothing logged fold into a thin strip to give the day more room; click it to unfold.
 
-Records are never perfect, so fixing them has to be fast: drag an edge to change the time, drag across an empty spot to add an entry, or click an entry to change what it was. Made a mistake? One click to undo.
+Records are never perfect, so fixing them has to be fast: drag an edge to change the time. Click an empty spot and the whole gap is selected, so you just pick what it was; drag instead to set the length yourself. Click an entry to change what it was, or nudge its times 5 minutes with − and +. Made a mistake? One click to undo.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/calendar-dark-en.webp">
