@@ -449,6 +449,26 @@
     }
     close(); return out;
   };
+  // 日历上没有记录的凌晨，收起来能让白天宽松一倍：返回 [从, 到] 几点，不值得收就是 null。
+  // used 是用到了的钟点；只收 8 点以前的，这样一周一周翻过去，刻度大多不变。第一段记录前面留一小时，好往前拖
+  const night = (used) => {
+    let best = null;
+    for (let a = 0; a < 8; a++) { if (used.has(a)) continue; let b = a; while (b < 8 && !used.has(b)) b++; if (used.has(b)) b--; if (b - a >= 3 && (!best || b - a > best[1] - best[0])) best = [a, b]; while (a < 8 && !used.has(a)) a++; }
+    return best;
+  };
+  // 点在空白处 t，猜要补的是哪一段：前后都有记录、空当不到两小时，就是整个空当；更长的取点到的那一小时
+  const blank = (list, t, lo, hi, day) => {
+    const g = free(list, lo, hi).find(([s, e]) => s <= t && t < e), H = 60 * MIN;
+    if (!g || g[1] - g[0] < MIN) return null;
+    if (g[1] - g[0] <= 2 * H) return g;
+    const s = Math.max(g[0], day + Math.floor((t - day) / (H / 2)) * (H / 2)), e = Math.min(g[1], s + H);
+    return [Math.max(g[0], e - H), e];
+  };
+  // 微调一格：走到下一个 5 分钟；中间有别的记录的边，就先停在那条边上，不留缝也不压过去
+  const nudge = (t, dir, edges = []) => {
+    const k = 5 * MIN, n = dir > 0 ? Math.floor(t / k) * k + k : Math.ceil(t / k) * k - k;
+    return edges.filter((e) => (e - t) * dir >= 1000 && (e - n) * dir < 0).sort((a, b) => (a - b) * dir)[0] ?? n;
+  };
   // 正在做的事合起来怎么称呼
   const title = (d) => { const n = d.live.map((c) => (d.activities.find((a) => a.id === c.id) || {}).name || ''); return n.length > 2 ? L(`${n[0]} 等 ${n.length} 件`, `${n[0]} + ${n.length - 1} more`) : n.join(' + '); };
   // 按时间格子累计，edges 是格子边界；返回每格 { 事: 毫秒 }
@@ -473,5 +493,5 @@
     }
     return out;
   };
-  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, free, real, weigh, together, runs, since, lanes, title });
+  return Object.assign(Store, { IDLE, MIN, dayStart, addDays, weekStart, all, totals, dur, long, brief, hm, clock, rangeStart, shift, slices, bucket, byHour, union, free, real, weigh, together, runs, since, lanes, night, blank, nudge, title });
 });

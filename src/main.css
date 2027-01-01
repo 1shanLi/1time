@@ -85,14 +85,18 @@ section { flex: 1; min-height: 0; display: flex; flex-direction: column; positio
 #days.v-week .day:hover { background: var(--hover); }
 #split { flex: 1; min-height: 0; display: flex; }
 #scroll { flex: 1; min-width: 0; overflow: hidden; } #scroll.in { overflow-y: scroll; }
-#grid { position: relative; display: flex; height: calc(24 * var(--hour)); --hour: 28px; margin: 8px 0; }
+#grid { position: relative; display: flex; margin: 8px 0; }
+#rules { position: absolute; left: 56px; right: 0; top: 0; bottom: 0; } #rules i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line, var(--rule)); }
+/* 没有记录的凌晨收成一条；展开后，左上角留一个“收起” */
+#fold { position: absolute; left: 56px; right: 0; height: 20px; line-height: 20px; z-index: 4; padding: 0 9px; font-size: var(--s); color: var(--soft); white-space: nowrap; overflow: hidden; border-left: 1px solid var(--rule); background: repeating-linear-gradient(135deg, var(--rule) 0 1px, transparent 1px 6px), var(--side); }
+#fold:hover { color: var(--ink); } #fold.open { left: 0; right: auto; width: 56px; padding: 0 9px 0 0; text-align: right; border: 0; background: none; }
 #hours { width: 56px; flex: none; position: relative; color: var(--soft); font-size: var(--m); }
 #hours span { position: absolute; right: 9px; transform: translateY(-50%); }
-#cols { flex: 1; display: flex; position: relative; background: repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px var(--hour)); }
+#cols { flex: 1; display: flex; position: relative; }
 .col { flex: 1; width: 0; position: relative; border-left: 1px solid var(--rule); }
 .col.is { background: color-mix(in srgb, var(--ink) 2.5%, transparent); }
-.b { position: absolute; border-radius: 4px; background: color-mix(in srgb, var(--c) var(--tint), var(--paper)); overflow: clip; font-size: var(--s); line-height: 16px; }
-.b.tiny { background: var(--c); border-radius: 1px; overflow: visible; z-index: 2; } .b.tiny::after { content: ''; position: absolute; inset: -3px 0; } /* 细的也点得中 */
+.b { position: absolute; border-radius: 4px; background: color-mix(in srgb, var(--c) var(--tint), var(--paper)); font-size: var(--s); line-height: 16px; }
+.b.tiny { background: var(--c); border-radius: 1px; z-index: 2; }
 .b .x { padding: 3px 7px; overflow: hidden; height: 100%; display: flex; flex-flow: column wrap; column-gap: 24px; } /* 时间放不下就折到右边裁掉，不露半截字 */
 .b.tall .x { position: sticky; top: 0; height: auto; flex-wrap: nowrap; } /* 长的一段滚动时，名字停在看得见的地方 */
 .b.half .x { padding-left: 4px; padding-right: 2px; }
@@ -104,6 +108,7 @@ section { flex: 1; min-height: 0; display: flex; flex-direction: column; positio
 .side { background: var(--paper); z-index: 3; position: absolute; right: 0; height: 18px; line-height: 18px; display: flex; gap: 8px; padding: 0 5px; border-radius: 4px; font-size: var(--s); color: var(--mid); white-space: nowrap; }
 .side .num { flex: none; color: var(--soft); } .side .nm { overflow: hidden; text-overflow: ellipsis; color: var(--ink); } .side.live .nm, .side.ask .nm { font-weight: 600; }
 .side:hover, .side.on { background: color-mix(in srgb, var(--c, var(--soft)) 18%, var(--paper)); }
+.beside { position: absolute; right: 2px; height: 12px; line-height: 12px; font-size: 10px; z-index: 2; pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--c, var(--soft)) 45%, var(--ink)); }
 .b .x > * { width: 100%; }
 .b .nm { overflow: hidden; flex: none; font-weight: 500; }
 .b .r { font-size: var(--m); color: var(--mid); }
@@ -119,7 +124,9 @@ section { flex: 1; min-height: 0; display: flex; flex-direction: column; positio
 .b.ask { background: #1d1e21; color: #fff; box-shadow: 0 0 0 1px var(--edge); }
 .b.ask .r { color: rgba(255,255,255,.8); }
 .b.sel { outline: 2px solid var(--ink); outline-offset: 0; z-index: 3; }
-.h { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; } .h.top { top: 0; } .h.end { bottom: 0; }
+.h { position: absolute; left: 0; right: 0; cursor: ns-resize; } .h.top { top: calc(-1 * var(--out)); } .h.end { bottom: calc(-1 * var(--out)); }
+/* 鼠标移上去，边上出来一小截把手，看得出能拖 */
+.h::after { content: ''; position: absolute; right: 8px; width: 16px; height: 4px; border-radius: min(2px, var(--r)); background: var(--d); box-shadow: 0 0 0 1px var(--paper); opacity: 0; } .h.top::after { top: calc(var(--out) - 2px); } .h.end::after { bottom: calc(var(--out) - 2px); } .b:hover > .h::after, .b.sel > .h::after { opacity: 1; }
 #nowline { position: absolute; left: 0; right: 0; border-top: 1.5px solid var(--ink); z-index: 2; pointer-events: none; }
 body.sizing, body.sizing * { cursor: ns-resize !important; }
 
@@ -140,9 +147,11 @@ body.sizing, body.sizing * { cursor: ns-resize !important; }
 
 /* 弹出面板 */
 #pop { position: fixed; width: 272px; background: var(--paper); box-shadow: 0 0 0 .5px var(--edge), 0 10px 30px rgba(0,0,0,.2); border-radius: var(--rb); z-index: 10; overflow: hidden auto; padding: 6px; }
-#pop .when { padding: 6px 6px 8px; display: flex; align-items: center; gap: 6px; }
-#pop .when input { width: 80px; height: 28px; text-align: center; font-size: var(--n); padding: 0; }
-#pop .when .len { flex: 1; text-align: right; font-size: var(--n); padding-right: 4px; }
+#pop .when { padding: 6px 6px 8px; display: grid; grid-template-columns: auto 26px 80px 26px 1fr; align-items: center; gap: 4px 3px; }
+#pop .when .lb { color: var(--mid); font-size: var(--s); padding: 0 3px 0 2px; white-space: nowrap; }
+#pop .when input { width: 100%; height: 28px; text-align: center; font-size: var(--n); padding: 0; }
+#pop .when .ic { height: 28px; border-radius: var(--r); text-align: center; font-size: 16px; line-height: 26px; background: var(--hover); } #pop .when .ic:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); } #pop .when .ic:disabled { visibility: hidden; }
+#pop .when .len { grid-area: 1 / 5 / 3; text-align: right; font-size: var(--n); padding-right: 4px; }
 #pop button.o { display: flex; gap: 10px; align-items: center; width: 100%; padding: 0 8px; min-height: 32px; border-radius: var(--r); }
 #pop button.o:hover, #pop button.o:focus-visible { background: color-mix(in srgb, var(--c, var(--ink)) 15%, transparent); outline: 0; }
 #pop button.o.is { font-weight: 600; } #pop button.o.is .sw { height: 20px; }

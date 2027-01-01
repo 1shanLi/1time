@@ -253,3 +253,20 @@ test('从列表移除，安排一起收起来；放回来安排也回来，过�
   // 移除期间改过别的，放回来再撤销，安排也不丢
   const o = planned(['a2', 30, 60]); o.archive('a2', 1); o.switchTo('a3', M); o.restore('a2', M); o.undo(2 * M); assert.deepEqual(o.d.plans, [{ id: 'a2', s: 30 * M, e: 60 * M }]);
 });
+
+// —— 日历上看和改 ——
+test('没有记录的凌晨才收起来，第一段前面留一小时', () => {
+  const n = (...h) => Store.night(new Set(h));
+  assert.deepEqual(n(), [0, 8]); assert.deepEqual(n(9, 10, 22), [0, 8]); assert.deepEqual(n(8), [0, 7]); assert.deepEqual(n(6, 7), [0, 5]);
+  assert.deepEqual(n(0, 1, 9), [2, 8]); assert.deepEqual(n(23, 0, 1, 2, 3, 4, 8), null); assert.deepEqual(n(3), [4, 8]); assert.equal(n(0, 1, 2, 3, 4, 5, 6, 7), null);
+});
+test('点一下空白，补上整个空当；空当太长就取那一小时', () => {
+  const H = 60 * M, v = (s, e) => ({ id: 'a1', s: s * H, e: e * H }), l = [v(9, 10), v(11.25, 12), v(20, 21)], b = (t, lo = 0, hi = 24) => { const r = Store.blank(l, t * H, lo * H, hi * H, 0); return r && r.map((x) => x / H); };
+  assert.deepEqual(b(10.5), [10, 11.25]); assert.deepEqual(b(14.7), [14.5, 15.5]); assert.deepEqual(b(19.9), [19, 20]); assert.deepEqual(b(12.1), [12, 13]);
+  assert.equal(b(9.5), null); assert.deepEqual(b(21.3, 0, 21.5), [21, 21.5]); assert.equal(b(22, 0, 21.5), null); // 补记不会补到以后
+});
+test('微调走到整 5 分钟，路上有别的记录就先停在它的边上', () => {
+  const k = (t, d, e) => Store.nudge(t * M, d, (e || []).map((x) => x * M)) / M;
+  assert.equal(k(58, 1), 60); assert.equal(k(58, -1), 55); assert.equal(k(60, 1), 65); assert.equal(k(60, -1), 55);
+  assert.equal(k(61, 1, [63, 64]), 63); assert.equal(k(63, 1, [63]), 65); assert.equal(k(64, -1, [61, 62]), 62); assert.equal(k(61, 1, [70]), 65);
+});
